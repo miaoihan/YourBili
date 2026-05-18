@@ -1,0 +1,94 @@
+"use client";
+
+import type { AppSetting } from "@prisma/client";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+
+export function SettingsForm({ settings }: { settings: AppSetting }) {
+  const router = useRouter();
+  const [schedulerEnabled, setSchedulerEnabled] = useState(settings.schedulerEnabled);
+  const [message, setMessage] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setMessage(null);
+    const formData = new FormData(event.currentTarget);
+
+    startTransition(async () => {
+      const response = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          schedulerEnabled,
+          defaultIntervalMinutes: formData.get("defaultIntervalMinutes"),
+          maxVideosPerUp: formData.get("maxVideosPerUp"),
+          requestDelayMinMs: formData.get("requestDelayMinMs"),
+          requestDelayMaxMs: formData.get("requestDelayMaxMs"),
+          biliCookie: formData.get("biliCookie"),
+        }),
+      });
+      const payload = (await response.json()) as { ok: boolean; error?: string };
+      if (!response.ok || !payload.ok) {
+        setMessage(payload.error || "保存失败");
+        return;
+      }
+      setMessage("设置已保存");
+      router.refresh();
+    });
+  }
+
+  return (
+    <form className="space-y-6" onSubmit={onSubmit}>
+      <div className="flex items-center justify-between rounded-md border border-slate-200 px-4 py-3">
+        <div>
+          <Label htmlFor="schedulerEnabled" className="text-sm font-medium">
+            启用本地调度器
+          </Label>
+          <p className="mt-1 text-sm text-slate-500">浏览器打开本应用后，本地服务会每 30 秒检查到期任务。</p>
+        </div>
+        <Switch id="schedulerEnabled" checked={schedulerEnabled} onCheckedChange={setSchedulerEnabled} />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="defaultIntervalMinutes">默认任务间隔（分钟）</Label>
+          <Input id="defaultIntervalMinutes" name="defaultIntervalMinutes" type="number" min={1} max={1440} defaultValue={settings.defaultIntervalMinutes} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="maxVideosPerUp">单个 UP 单次最多内容数</Label>
+          <Input id="maxVideosPerUp" name="maxVideosPerUp" type="number" min={1} max={50} defaultValue={settings.maxVideosPerUp} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="requestDelayMinMs">请求间隔最小值（毫秒）</Label>
+          <Input id="requestDelayMinMs" name="requestDelayMinMs" type="number" min={0} max={60000} defaultValue={settings.requestDelayMinMs} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="requestDelayMaxMs">请求间隔最大值（毫秒）</Label>
+          <Input id="requestDelayMaxMs" name="requestDelayMaxMs" type="number" min={0} max={60000} defaultValue={settings.requestDelayMaxMs} />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="biliCookie">B 站 Cookie（可选，用于稳定抓取投稿列表）</Label>
+        <Textarea
+          id="biliCookie"
+          name="biliCookie"
+          defaultValue={settings.biliCookie ?? ""}
+          placeholder="从已登录 B 站的浏览器请求中复制 Cookie；留空则使用匿名 buvid，会更容易触发风控。"
+          className="min-h-28 font-mono text-xs"
+        />
+        <p className="text-xs text-slate-500">
+          Cookie 只保存在本机 SQLite 数据库中。建议至少包含 SESSDATA、bili_jct、DedeUserID、buvid3、buvid4。
+        </p>
+      </div>
+      {message ? <div className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">{message}</div> : null}
+      <Button type="submit" disabled={isPending} className="bg-[#ff0b72] hover:bg-[#e40061]">
+        {isPending ? "保存中..." : "保存设置"}
+      </Button>
+    </form>
+  );
+}

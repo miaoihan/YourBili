@@ -1,0 +1,78 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export function UpCreateForm() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    const formData = new FormData(event.currentTarget);
+
+    startTransition(async () => {
+      const response = await fetch("/api/ups", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          upInput: formData.get("upInput"),
+          groupName: formData.get("groupName") || "未分组",
+        }),
+      });
+      const payload = (await response.json()) as { ok: boolean; error?: string };
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || "添加 UP 主失败");
+        return;
+      }
+      setOpen(false);
+      router.refresh();
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button className="h-10 rounded-lg bg-[#ec0065] px-5 text-[15px] font-medium shadow-[0_8px_16px_rgba(236,0,101,0.18)] hover:bg-[#d80061]">
+          <Plus className="size-4" />
+          添加 UP 主
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>添加监控 UP 主</DialogTitle>
+          <DialogDescription>输入数字 UID 或 space.bilibili.com 主页链接。</DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={onSubmit}>
+          <div className="space-y-2">
+            <Label htmlFor="upInput">UID / 主页链接</Label>
+            <Input id="upInput" name="upInput" placeholder="例如 546195 或 https://space.bilibili.com/546195" required />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="groupName">分组</Label>
+            <Input id="groupName" name="groupName" placeholder="未分组" />
+          </div>
+          {error ? <div className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
+          <Button type="submit" disabled={isPending} className="w-full bg-[#ff0b72] hover:bg-[#e40061]">
+            {isPending ? "抓取中..." : "抓取资料并入库"}
+          </Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

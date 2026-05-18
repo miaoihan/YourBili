@@ -1,0 +1,49 @@
+export function formatNumber(value: number | null | undefined): string {
+  const number = value ?? 0;
+  if (number >= 100_000_000) return `${(number / 100_000_000).toFixed(2)}亿`;
+  if (number >= 10_000) return `${(number / 10_000).toFixed(1)}万`;
+  return new Intl.NumberFormat("zh-CN").format(number);
+}
+
+export function formatDateTime(value: Date | string | null | undefined): string {
+  if (!value) return "-";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export function formatDate(value: Date | string | null | undefined): string {
+  if (!value) return "-";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+export function statusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    MONITORING: "监控中",
+    PAUSED: "已暂停",
+    ERROR: "异常",
+    ACTIVE: "运行中",
+    RUNNING: "执行中",
+    SUCCESS: "成功",
+    PARTIAL: "部分失败",
+    FAILED: "失败",
+  };
+  return labels[status] ?? status;
+}
+
+export function targetModeLabel(mode: string, groupName?: string | null, selectedCount?: number): string {
+  if (mode === "GROUP") return `分组：${groupName || "未分组"}`;
+  if (mode === "SELECTED") return `指定 UP：${selectedCount ?? 0} 个`;
+  return "全部监控中 UP";
+}
