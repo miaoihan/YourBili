@@ -30,7 +30,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SchedulerBoot />
       <aside className="fixed inset-y-0 left-0 hidden w-[260px] border-r border-[#f0f1f4] bg-[#F7F7F7] px-4 py-8 lg:block">
         <div className="mb-10 flex items-center gap-5 px-2">
-          <div className="flex size-8 items-center justify-center rounded-md bg-[#ff0b72]/10 text-[#ff0b72] ring-1 ring-[#ff0b72]/20">
+          <div className="flex size-8 items-center justify-center rounded-md bg-[var(--app-primary-soft)] text-[var(--app-primary)] ring-1 ring-[var(--app-primary-ring)]">
             <Tv className="size-5" />
           </div>
           <div>
@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={cn(
                   "relative flex h-12 items-center gap-3 rounded-lg px-4 text-[15px] font-medium text-slate-600 transition",
                   active
-                    ? "bg-[#ff0b72]/10 text-[#e40061]"
+                    ? "bg-[var(--app-primary-soft)] text-[var(--app-primary)]"
                     : "hover:bg-slate-100 hover:text-slate-950",
                 )}
               >
@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="relative min-h-screen px-4 py-4 sm:px-6 lg:px-10 lg:py-9">
           <div className="mb-4 flex items-center justify-between rounded-lg border border-black/[0.055] bg-white px-4 py-3 shadow-none lg:hidden">
             <div className="flex items-center gap-2 font-semibold">
-              <UsersRound className="size-5 text-[#ff0b72]" />
+              <UsersRound className="size-5 text-[var(--app-primary)]" />
               YourBili
             </div>
             <Link href="/settings" className="text-sm text-slate-600">

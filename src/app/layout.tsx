@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
+import { ensureSettings } from "@/lib/db";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,15 +19,20 @@ export const metadata: Metadata = {
   description: "本地 B 站 UP 主数据监控系统",
 };
 
-export default function RootLayout({
+export const dynamic = "force-dynamic";
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const settings = await ensureSettings();
+  const themeClass = settings.theme === "BLUE" ? "theme-blue" : "";
+
   return (
     <html
       lang="zh-CN"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${themeClass} h-full antialiased`}
     >
       <body className="min-h-full" suppressHydrationWarning>
         <AppShell>{children}</AppShell>

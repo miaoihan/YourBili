@@ -48,7 +48,7 @@ export function UpCreateForm() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="h-9 cursor-pointer rounded-md bg-[#ec0065] px-4 text-sm font-medium shadow-none hover:bg-[#d80061]">
+        <Button className="h-9 cursor-pointer rounded-md bg-[var(--app-primary)] px-4 text-sm font-medium shadow-none hover:bg-[var(--app-primary-hover)]">
           <Plus className="size-4" />
           添加 UP 主
         </Button>
@@ -68,7 +68,7 @@ export function UpCreateForm() {
             <Input id="groupName" name="groupName" placeholder="未分组" />
           </div>
           {error ? <div className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
-          <Button type="submit" disabled={isPending} className="w-full bg-[#ff0b72] hover:bg-[#e40061]">
+          <Button type="submit" disabled={isPending} className="w-full bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)]">
             {isPending ? "抓取中..." : "抓取资料并入库"}
           </Button>
         </form>

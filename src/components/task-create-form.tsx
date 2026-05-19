@@ -76,7 +76,7 @@ export function TaskCreateForm({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-[#ff0b72] hover:bg-[#e40061]">
+        <Button className="bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)]">
           <Plus className="size-4" />
           新建任务
         </Button>
@@ -134,7 +134,7 @@ export function TaskCreateForm({
               ) : (
                 creators.map((creator) => (
                   <label key={creator.id} className="flex items-center gap-3 text-sm">
-                    <input name="creatorIds" value={creator.id} type="checkbox" className="size-4 accent-[#ff0b72]" />
+                    <input name="creatorIds" value={creator.id} type="checkbox" className="size-4 accent-[var(--app-primary)]" />
                     <span className="min-w-0 flex-1 truncate">
                       {creator.name} <span className="text-slate-400">UID {creator.mid}</span>
                     </span>
@@ -145,7 +145,7 @@ export function TaskCreateForm({
             </div>
           ) : null}
           {error ? <div className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
-          <Button type="submit" disabled={isPending} className="w-full bg-[#ff0b72] hover:bg-[#e40061]">
+          <Button type="submit" disabled={isPending} className="w-full bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)]">
             {isPending ? "创建中..." : "创建任务"}
           </Button>
         </form>

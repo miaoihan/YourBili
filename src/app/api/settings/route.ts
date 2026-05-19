@@ -9,6 +9,7 @@ const updateSettingsSchema = z.object({
   requestDelayMinMs: z.coerce.number().int().min(0).max(60_000).optional(),
   requestDelayMaxMs: z.coerce.number().int().min(0).max(60_000).optional(),
   biliCookie: z.string().optional(),
+  theme: z.enum(["PINK", "BLUE"]).optional(),
 });
 
 export async function GET() {
@@ -24,12 +25,16 @@ export async function PATCH(request: Request) {
       throw new Error("最小请求间隔不能大于最大请求间隔");
     }
 
+    const data = {
+      ...body,
+      ...(Object.hasOwn(body, "biliCookie")
+        ? { biliCookie: body.biliCookie?.trim() || null }
+        : {}),
+    };
+
     const settings = await prisma.appSetting.update({
       where: { id: "singleton" },
-      data: {
-        ...body,
-        biliCookie: body.biliCookie?.trim() || null,
-      },
+      data,
     });
     return jsonOk(settings);
   } catch (error) {

@@ -38,7 +38,7 @@ export default async function DashboardPage() {
             <Button asChild variant="outline">
               <Link href="/tasks">查看任务</Link>
             </Button>
-            <Button asChild className="bg-[#ff0b72] hover:bg-[#e40061]">
+            <Button asChild className="bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)]">
               <Link href="/ups">添加 UP 主</Link>
             </Button>
           </div>
@@ -52,7 +52,7 @@ export default async function DashboardPage() {
             <Card key={item.key} className="rounded-lg">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium text-slate-500">{item.label}</CardTitle>
-                <Icon className="size-4 text-[#ff0b72]" />
+                <Icon className="size-4 text-[var(--app-primary)]" />
               </CardHeader>
               <CardContent>
                 <div className="text-3xl font-semibold">{formatNumber(data.stats[item.key])}</div>

@@ -152,5 +152,6 @@ model AppSetting {
   requestDelayMinMs      Int      @default(2000)
   requestDelayMaxMs      Int      @default(5000)
   biliCookie             String?
+  theme                  String   @default("PINK")
   updatedAt              DateTime @updatedAt
 }

@@ -12,8 +12,32 @@ import { Textarea } from "@/components/ui/textarea";
 export function SettingsForm({ settings }: { settings: AppSetting }) {
   const router = useRouter();
   const [schedulerEnabled, setSchedulerEnabled] = useState(settings.schedulerEnabled);
+  const [theme, setTheme] = useState(settings.theme === "BLUE" ? "BLUE" : "PINK");
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [isThemePending, startThemeTransition] = useTransition();
+
+  function updateTheme(nextTheme: "PINK" | "BLUE") {
+    if (nextTheme === theme || isThemePending) return;
+
+    setTheme(nextTheme);
+    setMessage(null);
+    document.documentElement.classList.toggle("theme-blue", nextTheme === "BLUE");
+
+    startThemeTransition(async () => {
+      const response = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ theme: nextTheme }),
+      });
+      const payload = (await response.json()) as { ok: boolean; error?: string };
+      if (!response.ok || !payload.ok) {
+        setMessage(payload.error || "主题切换失败");
+        return;
+      }
+      router.refresh();
+    });
+  }
 
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,6 +78,38 @@ export function SettingsForm({ settings }: { settings: AppSetting }) {
         </div>
         <Switch id="schedulerEnabled" checked={schedulerEnabled} onCheckedChange={setSchedulerEnabled} />
       </div>
+      <div className="space-y-3">
+        <div>
+          <Label className="text-sm font-medium">主题颜色</Label>
+          <p className="mt-1 text-sm text-slate-500">点击后立即切换系统主色。</p>
+        </div>
+        <div className="inline-flex rounded-md border border-black/[0.055] p-1">
+          <button
+            type="button"
+            onClick={() => updateTheme("PINK")}
+            disabled={isThemePending}
+            className={[
+              "flex h-8 items-center gap-2 rounded px-3 text-sm transition disabled:opacity-60",
+              theme === "PINK" ? "bg-slate-100 text-slate-950" : "text-slate-600 hover:bg-slate-50",
+            ].join(" ")}
+          >
+            <span className="size-2.5 rounded-full bg-[#ff0b72]" />
+            粉色
+          </button>
+          <button
+            type="button"
+            onClick={() => updateTheme("BLUE")}
+            disabled={isThemePending}
+            className={[
+              "flex h-8 items-center gap-2 rounded px-3 text-sm transition disabled:opacity-60",
+              theme === "BLUE" ? "bg-slate-100 text-slate-950" : "text-slate-600 hover:bg-slate-50",
+            ].join(" ")}
+          >
+            <span className="size-2.5 rounded-full bg-[#00a1d6]" />
+            蓝色
+          </button>
+        </div>
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="defaultIntervalMinutes">默认任务间隔（分钟）</Label>
@@ -86,7 +142,7 @@ export function SettingsForm({ settings }: { settings: AppSetting }) {
         </p>
       </div>
       {message ? <div className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-700">{message}</div> : null}
-      <Button type="submit" disabled={isPending} className="bg-[#ff0b72] hover:bg-[#e40061]">
+      <Button type="submit" disabled={isPending} className="bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)]">
         {isPending ? "保存中..." : "保存设置"}
       </Button>
     </form>
