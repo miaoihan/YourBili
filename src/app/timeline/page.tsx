@@ -1,22 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowDown,
-  CalendarDays,
   Download,
   MoreHorizontal,
   RefreshCw,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { TimelineFilters } from "@/components/timeline-filters";
 import { biliVideoUrl } from "@/lib/bilibili/utils";
 import { prisma } from "@/lib/db";
 import { listCreatorGroups } from "@/lib/groups";
@@ -27,21 +18,16 @@ type PageProps = {
   searchParams: Promise<Record<string, string | undefined>>;
 };
 
-type RangeKey = "today" | "7d" | "30d" | "custom";
+type RangeKey = "today" | "7d" | "30d" | "90d";
 type SortKey = "published_desc" | "published_asc" | "view_desc" | "interaction_desc";
 
 const TIME_ZONE = "Asia/Shanghai";
 const DAY_MS = 24 * 60 * 60 * 1000;
-const rangeOptions: { value: RangeKey; label: string }[] = [
-  { value: "today", label: "今天" },
-  { value: "7d", label: "近7天" },
-  { value: "30d", label: "近30天" },
-];
 
 export const dynamic = "force-dynamic";
 
 function safeRange(value: string | undefined): RangeKey {
-  if (value === "today" || value === "7d" || value === "30d" || value === "custom") return value;
+  if (value === "today" || value === "7d" || value === "30d" || value === "90d") return value;
   return "30d";
 }
 
@@ -146,6 +132,8 @@ function formatInteractionRate(item: {
 
 function buildHref(params: URLSearchParams, changes: Record<string, string | null>) {
   const next = new URLSearchParams(params);
+  next.delete("from");
+  next.delete("to");
   Object.entries(changes).forEach(([key, value]) => {
     if (!value || value === "ALL") {
       next.delete(key);
@@ -178,13 +166,17 @@ export default async function TimelinePage({ searchParams }: PageProps) {
   const sort = safeSort(params.sort);
   const group = params.group?.trim() || "ALL";
   const creatorId = params.creatorId?.trim() || "ALL";
-  const customFrom = params.from?.trim();
-  const customTo = params.to?.trim();
 
   const defaultFromKey =
-    range === "today" ? todayKey : range === "7d" ? offsetDateKey(todayKey, -6) : offsetDateKey(todayKey, -29);
-  const fromKey = range === "custom" && customFrom ? customFrom : defaultFromKey;
-  const toKey = range === "custom" && customTo ? customTo : todayKey;
+    range === "today"
+      ? todayKey
+      : range === "7d"
+        ? offsetDateKey(todayKey, -6)
+        : range === "90d"
+          ? offsetDateKey(todayKey, -89)
+          : offsetDateKey(todayKey, -29);
+  const fromKey = defaultFromKey;
+  const toKey = todayKey;
   const fromDate = dateFromKey(fromKey <= toKey ? fromKey : toKey);
   const toDate = dateFromKey(fromKey <= toKey ? toKey : fromKey, true);
 
@@ -283,90 +275,19 @@ export default async function TimelinePage({ searchParams }: PageProps) {
       </section>
 
       <section>
-        <form className="flex flex-wrap items-center gap-3">
-          <input type="hidden" name="range" value="custom" />
-          <div className="flex h-8 items-center rounded-lg border border-black/[0.055] bg-white p-0.5">
-            {rangeOptions.map((option) => (
-              <Link
-                key={option.value}
-                href={buildHref(urlParams, { range: option.value, from: null, to: null })}
-                className={cn(
-                  "flex h-7 items-center rounded-md px-3 text-sm text-slate-600 transition",
-                  range === option.value
-                    ? "bg-[var(--app-primary-soft)] text-[var(--app-primary)] ring-1 ring-[var(--app-primary-ring)]"
-                    : "hover:bg-slate-50 hover:text-slate-950",
-                )}
-              >
-                {option.label}
-              </Link>
-            ))}
-          </div>
-          <div className="flex h-8 items-center gap-2 rounded-lg border border-black/[0.055] bg-white px-3 text-sm">
-            <Input
-              name="from"
-              type="date"
-              defaultValue={fromKey}
-              className="h-6 w-[128px] border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
-            />
-            <span className="text-slate-400">~</span>
-            <Input
-              name="to"
-              type="date"
-              defaultValue={toKey}
-              className="h-6 w-[128px] border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
-            />
-            <CalendarDays className="size-4 text-slate-400" />
-          </div>
-          <Select name="group" defaultValue={group}>
-            <SelectTrigger className="h-8 min-w-[170px] border-black/[0.055] bg-white">
-              <SelectValue placeholder="分组筛选：按日期" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">分组筛选：按日期</SelectItem>
-              {groups.map((item) => (
-                <SelectItem key={item.name} value={item.name}>
-                  分组筛选：{item.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select name="creatorId" defaultValue={creatorId}>
-            <SelectTrigger className="h-8 min-w-[150px] border-black/[0.055] bg-white">
-              <SelectValue placeholder="全部 UP 主" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">全部 UP 主</SelectItem>
-              {creators.map((creator) => (
-                <SelectItem key={creator.id} value={creator.id}>
-                  {creator.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select name="sort" defaultValue={sort}>
-            <SelectTrigger className="h-8 min-w-[180px] border-black/[0.055] bg-white">
-              <SelectValue placeholder="排序方式：发布时间" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="published_desc">
-                排序方式：发布时间 <ArrowDown className="inline size-3" />
-              </SelectItem>
-              <SelectItem value="published_asc">排序方式：发布时间 ↑</SelectItem>
-              <SelectItem value="view_desc">排序方式：播放量 ↓</SelectItem>
-              <SelectItem value="interaction_desc">排序方式：互动量 ↓</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button type="submit" variant="outline" size="sm" className="ml-auto">
-            <RefreshCw className="size-4" />
-            应用
-          </Button>
-        </form>
+        <TimelineFilters
+          range={range}
+          group={group}
+          creatorId={creatorId}
+          groups={groups}
+          creators={creators}
+        />
       </section>
 
       {groupEntries.length === 0 ? (
         <section className="rounded-lg border border-dashed border-black/[0.08] py-16 text-center">
           <div className="text-sm font-medium text-slate-700">当前范围内没有内容</div>
-          <p className="mt-1 text-sm text-slate-500">可以切换到近30天，或先执行一次监控任务同步内容。</p>
+          <p className="mt-1 text-sm text-slate-500">可以切换到近90天，或先执行一次监控任务同步内容。</p>
         </section>
       ) : (
         <div className="space-y-7">

@@ -15,11 +15,13 @@ import {
 } from "@/components/ui/table";
 import { GroupManager } from "@/components/group-manager";
 import { SortHeader } from "@/components/sort-header";
+import { TablePagination } from "@/components/table-pagination";
 import { UpCreateForm } from "@/components/up-create-form";
 import { UpRowActions } from "@/components/up-row-actions";
 import { UpStatusFilter } from "@/components/up-status-filter";
 import { prisma } from "@/lib/db";
 import { listCreatorGroups } from "@/lib/groups";
+import { DEFAULT_PAGE_SIZE, paginateItems, parsePage, parsePageSize } from "@/lib/pagination";
 import {
   compareNullableDate,
   compareNullableNumber,
@@ -269,6 +271,8 @@ export default async function UpsPage({ searchParams }: PageProps) {
   const status = params.status?.trim();
   const sort = parseUpSort(params.sort?.trim());
   const order = parseSortOrder(params.order?.trim(), defaultUpSortOrder(sort));
+  const requestedPage = parsePage(params.page?.trim());
+  const pageSize = parsePageSize(params.pageSize?.trim());
   const now = new Date();
   const oneHourAgo = new Date(now.getTime() - HOUR_MS);
   const oneDayAgo = new Date(now.getTime() - DAY_MS);
@@ -470,6 +474,11 @@ export default async function UpsPage({ searchParams }: PageProps) {
         return result || compareString(a.name, b.name, "asc");
       })
     : creators;
+  const {
+    items: paginatedCreators,
+    currentPage,
+    total: creatorTotal,
+  } = paginateItems(sortedCreators, requestedPage, pageSize);
   const normalizedGroups = groups.map((item) => ({
     name: item.name,
     value: item.name,
@@ -483,6 +492,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
     const next = new URLSearchParams();
     if (q) next.set("q", q);
     if (status && status !== "ALL") next.set("status", status);
+    if (pageSize !== DEFAULT_PAGE_SIZE) next.set("pageSize", String(pageSize));
     if (sort) {
       next.set("sort", sort);
       next.set("order", order);
@@ -497,6 +507,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
     if (q) next.set("q", q);
     if (activeGroup !== "ALL") next.set("group", activeGroup);
     if (status && status !== "ALL") next.set("status", status);
+    if (pageSize !== DEFAULT_PAGE_SIZE) next.set("pageSize", String(pageSize));
     next.set("sort", key);
     next.set("order", isActive ? (order === "asc" ? "desc" : "asc") : defaultOrder);
     const query = next.toString();
@@ -520,13 +531,14 @@ export default async function UpsPage({ searchParams }: PageProps) {
 
       <section className="rounded-lg border border-black/[0.055] bg-white shadow-none">
         <form className="flex flex-wrap items-center gap-3 border-b border-black/[0.045] p-4">
-          <div className="relative w-[320px] max-w-full shrink-0">
+          <div className="relative w-[260px] max-w-full shrink-0">
             <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <Input name="q" defaultValue={q} placeholder="搜索 UP 主名称或 UID" className="rounded-md border-black/[0.06] bg-white pl-8 shadow-none" />
           </div>
           {activeGroup !== "ALL" ? <input type="hidden" name="group" value={activeGroup} /> : null}
           {sort ? <input type="hidden" name="sort" value={sort} /> : null}
           {sort ? <input type="hidden" name="order" value={order} /> : null}
+          {pageSize !== DEFAULT_PAGE_SIZE ? <input type="hidden" name="pageSize" value={pageSize} /> : null}
           <div className="min-w-[260px] flex-1">
             <div className="flex items-center gap-1 overflow-x-auto">
               <Link
@@ -570,7 +582,14 @@ export default async function UpsPage({ searchParams }: PageProps) {
             </div>
           </div>
           <div className="ml-auto flex shrink-0">
-            <UpStatusFilter q={q} group={activeGroup} status={status} sort={sort ?? undefined} order={sort ? order : undefined} />
+            <UpStatusFilter
+              q={q}
+              group={activeGroup}
+              status={status}
+              sort={sort ?? undefined}
+              order={sort ? order : undefined}
+              pageSize={pageSize}
+            />
           </div>
         </form>
 
@@ -709,14 +728,14 @@ export default async function UpsPage({ searchParams }: PageProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sortedCreators.length === 0 ? (
+            {paginatedCreators.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={12} className="h-32 text-center text-slate-500">
                   暂无 UP 主。添加 UID 后会先抓取公开名片信息。
                 </TableCell>
               </TableRow>
             ) : (
-              sortedCreators.map((creator) => {
+              paginatedCreators.map((creator) => {
                 const trend = trendsByCreatorId.get(creator.id);
 
                 return (
@@ -824,6 +843,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
             )}
           </TableBody>
         </Table>
+        <TablePagination total={creatorTotal} page={currentPage} pageSize={pageSize} />
       </section>
     </div>
   );

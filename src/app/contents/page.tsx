@@ -1,17 +1,9 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
-import { Search, SlidersHorizontal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ContentsFilters, type ContentsRangeKey } from "@/components/contents-filters";
 import { SortHeader } from "@/components/sort-header";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { TablePagination } from "@/components/table-pagination";
 import {
   Table,
   TableBody,
@@ -23,6 +15,7 @@ import {
 import { biliVideoUrl } from "@/lib/bilibili/utils";
 import { prisma } from "@/lib/db";
 import { listCreatorGroups } from "@/lib/groups";
+import { DEFAULT_PAGE_SIZE, paginateItems, parsePage, parsePageSize } from "@/lib/pagination";
 import {
   compareNullableDate,
   compareNullableNumber,
@@ -82,7 +75,14 @@ const CONTENT_SORT_KEYS = new Set<ContentSortKey>([
 
 type TrendWindow = "1h" | "24h" | "7d";
 
-const TREND_WINDOWS = new Set<TrendWindow>(["1h", "24h", "7d"]);
+const CONTENT_RANGE_DURATIONS: Record<ContentsRangeKey, number> = {
+  "24h": DAY_MS,
+  "7d": 7 * DAY_MS,
+  "30d": 30 * DAY_MS,
+  "90d": 90 * DAY_MS,
+  "180d": 180 * DAY_MS,
+  "365d": 365 * DAY_MS,
+};
 
 function parseContentSort(value: string | undefined) {
   if (value === "views24h") return "viewsTrend";
@@ -90,12 +90,12 @@ function parseContentSort(value: string | undefined) {
   return value && CONTENT_SORT_KEYS.has(value as ContentSortKey) ? (value as ContentSortKey) : null;
 }
 
-function parseTrendWindow(value: string | undefined): TrendWindow {
-  return value && TREND_WINDOWS.has(value as TrendWindow) ? (value as TrendWindow) : "1h";
-}
-
 function defaultContentSortOrder(sort: ContentSortKey | null): SortOrder {
   return sort === "title" || sort === "creatorName" || sort === "groupName" ? "asc" : "desc";
+}
+
+function parseContentsRange(value: string | undefined): ContentsRangeKey {
+  return value && value in CONTENT_RANGE_DURATIONS ? (value as ContentsRangeKey) : "30d";
 }
 
 function latestSnapshotNearBaseline(
@@ -196,17 +196,55 @@ function TrendLine({
   );
 }
 
+function GrowthSpeedBadge({ value }: { value: number | null | undefined }) {
+  if (value === null || value === undefined) return null;
+
+  const absValue = Math.max(0, value);
+  const level =
+    absValue >= 10_000
+      ? {
+          icon: "🔥",
+          className: "bg-rose-100 text-rose-700",
+        }
+      : absValue >= 1_000
+        ? {
+            icon: "🚀",
+            className: "bg-orange-100 text-orange-700",
+          }
+        : {
+            icon: "↑",
+            className: "bg-emerald-100 text-emerald-700",
+          };
+
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 items-center gap-0.5 rounded-md px-1.5 text-[11px] font-bold leading-none tabular-nums",
+        level.className,
+      )}
+      title="1 小时播放增长速度"
+    >
+      <span aria-hidden="true" className="text-[10px] leading-none">
+        {level.icon}
+      </span>
+      <span>{formatNumber(absValue)}/h</span>
+    </span>
+  );
+}
+
 export default async function ContentsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const q = params.q?.trim();
-  const group = params.group?.trim();
-  const creatorId = params.creatorId?.trim();
-  const from = params.from?.trim();
-  const to = params.to?.trim();
+  const group = params.group?.trim() || "ALL";
+  const creatorId = params.creatorId?.trim() || "ALL";
+  const range = parseContentsRange(params.range?.trim());
+  const requestedPage = parsePage(params.page?.trim());
+  const pageSize = parsePageSize(params.pageSize?.trim());
   const sort = parseContentSort(params.sort?.trim());
   const order = parseSortOrder(params.order?.trim(), defaultContentSortOrder(sort));
-  const trendWindow = parseTrendWindow(params.trendWindow?.trim());
+  const trendWindow: TrendWindow = "1h";
   const now = new Date();
+  const rangeStart = new Date(now.getTime() - CONTENT_RANGE_DURATIONS[range]);
   const oneHourAgo = new Date(now.getTime() - HOUR_MS);
   const oneDayAgo = new Date(now.getTime() - DAY_MS);
   const sevenDaysAgo = new Date(now.getTime() - 7 * DAY_MS);
@@ -215,20 +253,12 @@ export default async function ContentsPage({ searchParams }: PageProps) {
     prisma.contentItem.findMany({
       where: {
         ...(q ? { title: { contains: q } } : {}),
-        ...(creatorId && creatorId !== "ALL" ? { creatorId } : {}),
-        ...(group && group !== "ALL" ? { creator: { groupName: group } } : {}),
-        ...(from || to
-          ? {
-              publishedAt: {
-                ...(from ? { gte: new Date(from) } : {}),
-                ...(to ? { lte: new Date(to) } : {}),
-              },
-            }
-          : {}),
+        ...(creatorId !== "ALL" ? { creatorId } : {}),
+        ...(group !== "ALL" ? { creator: { groupName: group } } : {}),
+        publishedAt: { gte: rangeStart, lte: now },
       },
       include: { creator: true },
       orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-      take: 200,
     }),
     prisma.upCreator.findMany({
       select: { id: true, name: true },
@@ -313,80 +343,54 @@ export default async function ContentsPage({ searchParams }: PageProps) {
         return result || compareString(a.title, b.title, "asc");
       })
     : contents;
+  const {
+    items: paginatedContents,
+    currentPage,
+    total: contentTotal,
+  } = paginateItems(sortedContents, requestedPage, pageSize);
 
   function sortHref(key: ContentSortKey, defaultOrder: SortOrder = "desc") {
     const next = new URLSearchParams();
     if (q) next.set("q", q);
-    if (group && group !== "ALL") next.set("group", group);
-    if (creatorId && creatorId !== "ALL") next.set("creatorId", creatorId);
-    if (from) next.set("from", from);
-    if (to) next.set("to", to);
-    next.set("trendWindow", trendWindow);
+    next.set("range", range);
+    if (pageSize !== DEFAULT_PAGE_SIZE) next.set("pageSize", String(pageSize));
+    if (group !== "ALL") next.set("group", group);
+    if (creatorId !== "ALL") next.set("creatorId", creatorId);
     next.set("sort", key);
     next.set("order", sort === key ? (order === "asc" ? "desc" : "asc") : defaultOrder);
     return `/contents?${next.toString()}`;
   }
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-lg border border-black/[0.055] bg-white p-6 shadow-none">
-        <h1 className="text-2xl font-semibold">内容监控库</h1>
+    <div className="space-y-7">
+      <section>
+        <h1 className="text-2xl font-semibold tracking-normal">内容监控库</h1>
         <p className="mt-1 text-sm text-slate-500">聚合已监控 UP 的公开视频内容和基础互动指标</p>
       </section>
 
-      <section className="rounded-lg border border-black/[0.055] bg-white shadow-none">
-        <form className="grid gap-3 border-b border-black/[0.045] p-4 lg:grid-cols-[1fr_180px_180px_130px_150px_150px_auto]">
-          {sort ? <input type="hidden" name="sort" value={sort} /> : null}
-          {sort ? <input type="hidden" name="order" value={order} /> : null}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <Input name="q" defaultValue={q} placeholder="搜索标题或 BV 号" className="pl-9" />
-          </div>
-          <Select name="group" defaultValue={group || "ALL"}>
-            <SelectTrigger>
-              <SelectValue placeholder="全部分组" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">全部分组</SelectItem>
-              {groups.map((item) => (
-                <SelectItem key={item.name} value={item.name}>
-                  {item.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select name="creatorId" defaultValue={creatorId || "ALL"}>
-            <SelectTrigger>
-              <SelectValue placeholder="全部 UP" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">全部 UP</SelectItem>
-              {creators.map((creator) => (
-                <SelectItem key={creator.id} value={creator.id}>
-                  {creator.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select name="trendWindow" defaultValue={trendWindow}>
-            <SelectTrigger>
-              <SelectValue placeholder="趋势周期" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="1h">趋势 1 小时</SelectItem>
-              <SelectItem value="24h">趋势 24 小时</SelectItem>
-              <SelectItem value="7d">趋势 7 天</SelectItem>
-            </SelectContent>
-          </Select>
-          <Input name="from" type="date" defaultValue={from} />
-          <Input name="to" type="date" defaultValue={to} />
-          <Button type="submit" variant="outline">
-            <SlidersHorizontal className="size-4" />
-            筛选
-          </Button>
-        </form>
+      <section>
+        <ContentsFilters
+          range={range}
+          q={q}
+          group={group}
+          creatorId={creatorId}
+          groups={groups}
+          creators={creators}
+        />
+      </section>
 
-        <Table className="min-w-[1220px]">
+      <section className="rounded-lg border border-black/[0.055] bg-white shadow-none">
+        <Table className="min-w-[1120px] table-fixed">
+          <colgroup>
+            <col className="w-[420px]" />
+            <col className="w-[112px]" />
+            <col className="w-[96px]" />
+            <col className="w-[160px]" />
+            <col className="w-[96px]" />
+            <col className="w-[116px]" />
+            <col className="w-[116px]" />
+            <col className="w-[116px]" />
+          </colgroup>
           <TableHeader>
             <TableRow>
               <TableHead>
@@ -446,19 +450,19 @@ export default async function ContentsPage({ searchParams }: PageProps) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sortedContents.length === 0 ? (
+            {paginatedContents.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={8} className="h-32 text-center text-slate-500">
                   暂无内容数据。执行一次监控任务后会自动入库。
                 </TableCell>
               </TableRow>
             ) : (
-              sortedContents.map((item) => {
+              paginatedContents.map((item) => {
                 const trend = trendsByContentId.get(item.id);
 
                 return (
                   <TableRow key={item.id}>
-                    <TableCell>
+                    <TableCell className="whitespace-normal">
                       <div className="flex items-center gap-3">
                         <a
                           href={biliVideoUrl(item.bvid)}
@@ -486,7 +490,7 @@ export default async function ContentsPage({ searchParams }: PageProps) {
                             href={biliVideoUrl(item.bvid)}
                             target="_blank"
                             rel="noreferrer"
-                            className="block max-w-[430px] truncate font-medium hover:text-[var(--app-primary)]"
+                            className="line-clamp-2 max-w-[280px] whitespace-normal break-words font-medium leading-snug hover:text-[var(--app-primary)]"
                           >
                             {item.title}
                           </a>
@@ -512,8 +516,11 @@ export default async function ContentsPage({ searchParams }: PageProps) {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <NumberValue>{formatNumber(item.viewCount)}</NumberValue>
+                    <TableCell className="text-center">
+                      <div className="flex flex-col items-center gap-2">
+                        <NumberValue>{formatNumber(item.viewCount)}</NumberValue>
+                        <GrowthSpeedBadge value={trend?.views1h} />
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1">
@@ -576,6 +583,7 @@ export default async function ContentsPage({ searchParams }: PageProps) {
             )}
           </TableBody>
         </Table>
+        <TablePagination total={contentTotal} page={currentPage} pageSize={pageSize} />
       </section>
     </div>
   );

@@ -16,7 +16,7 @@ import { SchedulerBoot } from "@/components/scheduler-boot";
 
 const navItems = [
   { href: "/", label: "看板", icon: Home },
-  { href: "/ups", label: "UP 主管理", icon: UserRound },
+  { href: "/ups", label: "博主监控库", icon: UserRound },
   { href: "/contents", label: "内容监控库", icon: Database },
   { href: "/timeline", label: "内容时间线", icon: Clock3 },
   { href: "/tasks", label: "监控任务", icon: ClipboardList },

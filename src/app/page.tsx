@@ -3,6 +3,7 @@ import { AlertTriangle, Clock3, Database, PlayCircle, UserRound } from "lucide-r
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TablePagination } from "@/components/table-pagination";
 import {
   Table,
   TableBody,
@@ -13,7 +14,12 @@ import {
 } from "@/components/ui/table";
 import { biliVideoUrl } from "@/lib/bilibili/utils";
 import { getDashboardData } from "@/lib/monitor/service";
+import { parsePage, parsePageSize } from "@/lib/pagination";
 import { formatDateTime, formatNumber, statusLabel } from "@/lib/view-format";
+
+type PageProps = {
+  searchParams: Promise<Record<string, string | undefined>>;
+};
 
 const statCards = [
   { key: "monitoringCount", label: "监控中 UP", icon: UserRound },
@@ -24,8 +30,14 @@ const statCards = [
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
-  const data = await getDashboardData();
+export default async function DashboardPage({ searchParams }: PageProps) {
+  const params = await searchParams;
+  const page = parsePage(params.page?.trim());
+  const pageSize = parsePageSize(params.pageSize?.trim());
+  const data = await getDashboardData({
+    recentContentsPage: page,
+    recentContentsPageSize: pageSize,
+  });
 
   return (
     <div className="space-y-5">
@@ -119,6 +131,11 @@ export default async function DashboardPage() {
               )}
             </TableBody>
           </Table>
+          <TablePagination
+            total={data.stats.contentCount}
+            page={data.recentContentsPage}
+            pageSize={pageSize}
+          />
         </div>
 
         <div className="rounded-lg border border-black/[0.055] bg-white shadow-none">

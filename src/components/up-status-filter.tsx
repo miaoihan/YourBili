@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 
 type UpStatusFilterProps = {
   q?: string;
@@ -15,9 +16,10 @@ type UpStatusFilterProps = {
   status?: string;
   sort?: string;
   order?: string;
+  pageSize?: number;
 };
 
-export function UpStatusFilter({ q, group, status, sort, order }: UpStatusFilterProps) {
+export function UpStatusFilter({ q, group, status, sort, order, pageSize }: UpStatusFilterProps) {
   const router = useRouter();
   const value = status || "ALL";
 
@@ -27,6 +29,7 @@ export function UpStatusFilter({ q, group, status, sort, order }: UpStatusFilter
     if (group && group !== "ALL") next.set("group", group);
     if (sort) next.set("sort", sort);
     if (order) next.set("order", order);
+    if (pageSize && pageSize !== DEFAULT_PAGE_SIZE) next.set("pageSize", String(pageSize));
     if (nextStatus !== "ALL") next.set("status", nextStatus);
 
     const query = next.toString();

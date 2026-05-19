@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { TablePagination } from "@/components/table-pagination";
 import {
   Table,
   TableBody,
@@ -11,9 +12,14 @@ import { TaskActions } from "@/components/task-actions";
 import { TaskCreateForm } from "@/components/task-create-form";
 import { ensureSettings, prisma } from "@/lib/db";
 import { listCreatorGroups } from "@/lib/groups";
+import { clampPage, pageOffset, parsePage, parsePageSize } from "@/lib/pagination";
 import { formatDateTime, statusLabel, targetModeLabel } from "@/lib/view-format";
 
 export const dynamic = "force-dynamic";
+
+type PageProps = {
+  searchParams: Promise<Record<string, string | undefined>>;
+};
 
 function statusClass(status: string, isRunning: boolean) {
   if (isRunning) return "bg-blue-50 text-blue-700 border-blue-200";
@@ -84,20 +90,16 @@ function summarizeDetails(details: string | null) {
   }
 }
 
-export default async function TasksPage() {
-  const [tasks, runLogs, creators, groups, settings] = await Promise.all([
-    prisma.monitorTask.findMany({
-      include: {
-        targets: { include: { creator: true } },
-        runs: { orderBy: { startedAt: "desc" }, take: 2 },
-      },
-      orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
-    }),
-    prisma.taskRunLog.findMany({
-      include: { task: true },
-      orderBy: { startedAt: "desc" },
-      take: 80,
-    }),
+export default async function TasksPage({ searchParams }: PageProps) {
+  const params = await searchParams;
+  const requestedTaskPage = parsePage(params.taskPage?.trim());
+  const taskPageSize = parsePageSize(params.taskPageSize?.trim());
+  const requestedRunPage = parsePage(params.runPage?.trim());
+  const runPageSize = parsePageSize(params.runPageSize?.trim());
+
+  const [taskTotal, runTotal, creators, groups, settings] = await Promise.all([
+    prisma.monitorTask.count(),
+    prisma.taskRunLog.count(),
     prisma.upCreator.findMany({
       where: { status: "MONITORING" },
       select: { id: true, name: true, mid: true, groupName: true },
@@ -105,6 +107,25 @@ export default async function TasksPage() {
     }),
     listCreatorGroups(),
     ensureSettings(),
+  ]);
+  const taskPage = clampPage(requestedTaskPage, taskTotal, taskPageSize);
+  const runPage = clampPage(requestedRunPage, runTotal, runPageSize);
+  const [tasks, runLogs] = await Promise.all([
+    prisma.monitorTask.findMany({
+      include: {
+        targets: { include: { creator: true } },
+        runs: { orderBy: { startedAt: "desc" }, take: 2 },
+      },
+      orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
+      skip: pageOffset(taskPage, taskPageSize),
+      take: taskPageSize,
+    }),
+    prisma.taskRunLog.findMany({
+      include: { task: true },
+      orderBy: { startedAt: "desc" },
+      skip: pageOffset(runPage, runPageSize),
+      take: runPageSize,
+    }),
   ]);
 
   return (
@@ -170,13 +191,20 @@ export default async function TasksPage() {
             )}
           </TableBody>
         </Table>
+        <TablePagination
+          total={taskTotal}
+          page={taskPage}
+          pageSize={taskPageSize}
+          pageParam="taskPage"
+          pageSizeParam="taskPageSize"
+        />
       </section>
 
       <section className="rounded-lg border border-black/[0.055] bg-white shadow-none">
         <div className="flex items-center justify-between border-b border-black/[0.045] px-5 py-4">
           <div>
             <h2 className="font-semibold">执行记录</h2>
-            <p className="text-sm text-slate-500">保留最近 80 次任务运行，用于查看抓取结果和失败原因。</p>
+            <p className="text-sm text-slate-500">按开始时间倒序查看任务运行结果和失败原因。</p>
           </div>
         </div>
         <Table className="min-w-[1080px]">
@@ -189,7 +217,7 @@ export default async function TasksPage() {
               <TableHead>耗时</TableHead>
               <TableHead>成功/失败</TableHead>
               <TableHead>内容数</TableHead>
-              <TableHead>错误信息</TableHead>
+              <TableHead>日志信息</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -247,6 +275,13 @@ export default async function TasksPage() {
             )}
           </TableBody>
         </Table>
+        <TablePagination
+          total={runTotal}
+          page={runPage}
+          pageSize={runPageSize}
+          pageParam="runPage"
+          pageSizeParam="runPageSize"
+        />
       </section>
     </div>
   );

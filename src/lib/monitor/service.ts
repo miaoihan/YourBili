@@ -10,6 +10,7 @@ import {
   jitterDelay,
   shouldRunTask,
 } from "@/lib/monitor/scheduling";
+import { clampPage, pageOffset } from "@/lib/pagination";
 
 type SyncOptions = {
   maxVideos?: number;
@@ -443,7 +444,7 @@ export async function runDueTasks() {
   return results;
 }
 
-export async function getDashboardData() {
+export async function getDashboardData(options: { recentContentsPage?: number; recentContentsPageSize?: number } = {}) {
   await ensureSettings();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -455,7 +456,6 @@ export async function getDashboardData() {
     todayContentCount,
     activeTaskCount,
     failedTasks,
-    recentContents,
     recentRuns,
   ] = await Promise.all([
     prisma.upCreator.count(),
@@ -468,17 +468,20 @@ export async function getDashboardData() {
       orderBy: { lastFailedAt: "desc" },
       take: 5,
     }),
-    prisma.contentItem.findMany({
-      include: { creator: true },
-      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-      take: 8,
-    }),
     prisma.taskRunLog.findMany({
       include: { task: true },
       orderBy: { startedAt: "desc" },
       take: 8,
     }),
   ]);
+  const recentContentsPageSize = options.recentContentsPageSize ?? 30;
+  const recentContentsPage = clampPage(options.recentContentsPage ?? 1, contentCount, recentContentsPageSize);
+  const recentContents = await prisma.contentItem.findMany({
+    include: { creator: true },
+    orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+    skip: pageOffset(recentContentsPage, recentContentsPageSize),
+    take: recentContentsPageSize,
+  });
 
   return {
     stats: {
@@ -490,6 +493,7 @@ export async function getDashboardData() {
     },
     failedTasks,
     recentContents,
+    recentContentsPage,
     recentRuns,
   };
 }

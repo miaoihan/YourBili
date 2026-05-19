@@ -65,6 +65,22 @@ type ArcSearchResponse = {
   };
 };
 
+type VideoStatFields = {
+  aid?: number | string;
+  bvid?: string;
+  view?: number | string;
+  danmaku?: number | string;
+  reply?: number | string;
+  favorite?: number | string;
+  coin?: number | string;
+  share?: number | string;
+  like?: number | string;
+};
+
+type VideoViewResponse = VideoStatFields & {
+  stat?: VideoStatFields;
+};
+
 export type BiliCreatorProfile = {
   mid: string;
   name: string;
@@ -95,6 +111,11 @@ export type BiliVideoItem = {
   likeCount: number;
 };
 
+export type BiliVideoStats = Pick<
+  BiliVideoItem,
+  "viewCount" | "danmakuCount" | "replyCount" | "favoriteCount" | "coinCount" | "shareCount" | "likeCount"
+>;
+
 async function fetchBiliJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
@@ -120,6 +141,28 @@ async function fetchBiliJson<T>(url: string, init?: RequestInit): Promise<T> {
   return payload.data;
 }
 
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(Math.max(concurrency, 1), items.length);
+
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIndex < items.length) {
+        const index = nextIndex;
+        nextIndex += 1;
+        results[index] = await mapper(items[index], index);
+      }
+    }),
+  );
+
+  return results;
+}
+
 export async function fetchCreatorProfile(mid: string): Promise<BiliCreatorProfile> {
   const url = new URL("https://api.bilibili.com/x/web-interface/card");
   url.searchParams.set("mid", mid);
@@ -141,6 +184,29 @@ export async function fetchCreatorProfile(mid: string): Promise<BiliCreatorProfi
     likeCount: parseBiliNumber(data.like_num),
     viewCount: 0,
     videoCount: parseBiliNumber(data.archive_count),
+  };
+}
+
+export async function fetchVideoStats(bvid: string, cookie?: string): Promise<BiliVideoStats> {
+  const url = new URL("https://api.bilibili.com/x/web-interface/view");
+  url.searchParams.set("bvid", bvid);
+
+  const data = await fetchBiliJson<VideoViewResponse>(url.toString(), {
+    headers: {
+      ...(cookie ? { cookie } : {}),
+      referer: `https://www.bilibili.com/video/${bvid}`,
+    },
+  });
+  const stat = data.stat ?? data;
+
+  return {
+    viewCount: parseBiliNumber(stat.view),
+    danmakuCount: parseBiliNumber(stat.danmaku),
+    replyCount: parseBiliNumber(stat.reply),
+    favoriteCount: parseBiliNumber(stat.favorite),
+    coinCount: parseBiliNumber(stat.coin),
+    shareCount: parseBiliNumber(stat.share),
+    likeCount: parseBiliNumber(stat.like),
   };
 }
 
@@ -169,7 +235,7 @@ export async function fetchCreatorVideos(mid: string, limit = 30): Promise<BiliV
   });
   const list = data.list?.vlist ?? [];
 
-  return list
+  const videos = list
     .filter((item) => item.bvid && item.title)
     .map((item) => ({
       bvid: item.bvid!,
@@ -188,6 +254,18 @@ export async function fetchCreatorVideos(mid: string, limit = 30): Promise<BiliV
       shareCount: 0,
       likeCount: 0,
     }));
+
+  return mapWithConcurrency(videos, 4, async (video) => {
+    try {
+      const stats = await fetchVideoStats(video.bvid, cookie);
+      return {
+        ...video,
+        ...stats,
+      };
+    } catch {
+      return video;
+    }
+  });
 }
 
 export function isRiskControlError(error: unknown): boolean {
