@@ -45,7 +45,7 @@ export default async function TasksPage() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-lg bg-white p-6 shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
+      <section className="rounded-lg border border-black/[0.055] bg-white p-6 shadow-none">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h1 className="text-2xl font-semibold">监控任务</h1>
@@ -59,7 +59,7 @@ export default async function TasksPage() {
         </div>
       </section>
 
-      <section className="rounded-lg bg-white shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
+      <section className="rounded-lg border border-black/[0.055] bg-white shadow-none">
         <Table>
           <TableHeader>
             <TableRow>

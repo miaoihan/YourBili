@@ -1,0 +1,48 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+type UpStatusFilterProps = {
+  q?: string;
+  group?: string;
+  status?: string;
+};
+
+export function UpStatusFilter({ q, group, status }: UpStatusFilterProps) {
+  const router = useRouter();
+  const value = status || "ALL";
+
+  function updateStatus(nextStatus: string) {
+    const next = new URLSearchParams();
+    if (q) next.set("q", q);
+    if (group && group !== "ALL") next.set("group", group);
+    if (nextStatus !== "ALL") next.set("status", nextStatus);
+
+    const query = next.toString();
+    router.replace(query ? `/ups?${query}` : "/ups");
+  }
+
+  return (
+    <>
+      {status && status !== "ALL" ? <input type="hidden" name="status" value={status} /> : null}
+      <Select value={value} onValueChange={updateStatus}>
+        <SelectTrigger className="rounded-md border-black/[0.06] bg-white shadow-none sm:w-32">
+          <SelectValue placeholder="全部状态" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="ALL">全部状态</SelectItem>
+          <SelectItem value="MONITORING">监控中</SelectItem>
+          <SelectItem value="PAUSED">已暂停</SelectItem>
+          <SelectItem value="ERROR">异常</SelectItem>
+        </SelectContent>
+      </Select>
+    </>
+  );
+}

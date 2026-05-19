@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
       <main className="min-h-screen bg-white lg:pl-[260px]">
         <div className="relative min-h-screen px-4 py-4 sm:px-6 lg:px-10 lg:py-9">
-          <div className="mb-4 flex items-center justify-between rounded-lg bg-white px-4 py-3 shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)] lg:hidden">
+          <div className="mb-4 flex items-center justify-between rounded-lg border border-black/[0.055] bg-white px-4 py-3 shadow-none lg:hidden">
             <div className="flex items-center gap-2 font-semibold">
               <UsersRound className="size-5 text-[#ff0b72]" />
               YourBili

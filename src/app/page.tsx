@@ -28,7 +28,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-lg bg-white p-6 shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
+      <section className="rounded-lg border border-black/[0.055] bg-white p-6 shadow-none">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-normal">数据看板</h1>
@@ -63,7 +63,7 @@ export default async function DashboardPage() {
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-        <div className="rounded-lg bg-white shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
+        <div className="rounded-lg border border-black/[0.055] bg-white shadow-none">
           <div className="flex items-center justify-between border-b border-black/[0.045] px-5 py-4">
             <div>
               <h2 className="font-semibold">最新内容</h2>
@@ -106,7 +106,7 @@ export default async function DashboardPage() {
           </Table>
         </div>
 
-        <div className="rounded-lg bg-white shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
+        <div className="rounded-lg border border-black/[0.055] bg-white shadow-none">
           <div className="border-b border-black/[0.045] px-5 py-4">
             <h2 className="font-semibold">最近任务运行</h2>
             <p className="text-sm text-slate-500">失败会保留错误原因并自动退避</p>
@@ -140,7 +140,7 @@ export default async function DashboardPage() {
       </section>
 
       {data.failedTasks.length ? (
-        <section className="rounded-lg bg-rose-50 px-5 py-4 shadow-[0_12px_30px_rgba(225,29,72,0.08),0_2px_8px_rgba(225,29,72,0.04)]">
+        <section className="rounded-lg border border-rose-200/50 bg-rose-50 px-5 py-4 shadow-none">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 size-5 text-rose-600" />
             <div>

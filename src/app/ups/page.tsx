@@ -1,15 +1,8 @@
 import Image from "next/image";
-import { Search, SlidersHorizontal } from "lucide-react";
+import Link from "next/link";
+import { Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -20,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import { UpCreateForm } from "@/components/up-create-form";
 import { UpRowActions } from "@/components/up-row-actions";
+import { UpStatusFilter } from "@/components/up-status-filter";
 import { prisma } from "@/lib/db";
 import { formatDateTime, formatNumber, statusLabel } from "@/lib/view-format";
 
@@ -41,7 +35,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
   const group = params.group?.trim();
   const status = params.status?.trim();
 
-  const [creators, groups] = await Promise.all([
+  const [creators, groupCounts, totalCount] = await Promise.all([
     prisma.upCreator.findMany({
       where: {
         ...(q
@@ -59,12 +53,30 @@ export default async function UpsPage({ searchParams }: PageProps) {
       include: { _count: { select: { contents: true } } },
       orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
     }),
-    prisma.upCreator.findMany({
-      distinct: ["groupName"],
-      select: { groupName: true },
+    prisma.upCreator.groupBy({
+      by: ["groupName"],
+      _count: { _all: true },
       orderBy: { groupName: "asc" },
     }),
+    prisma.upCreator.count(),
   ]);
+  const normalizedGroups = groupCounts.map((item) => ({
+    name: item.groupName || "未分组",
+    value: item.groupName,
+    count: item._count._all,
+  }));
+  const activeGroup = group || "ALL";
+  const activeGroupExists =
+    activeGroup === "ALL" || normalizedGroups.some((item) => item.value === activeGroup);
+
+  function groupHref(value: string) {
+    const next = new URLSearchParams();
+    if (q) next.set("q", q);
+    if (status && status !== "ALL") next.set("status", status);
+    if (value !== "ALL") next.set("group", value);
+    const query = next.toString();
+    return query ? `/ups?${query}` : "/ups";
+  }
 
   return (
     <div className="space-y-8">
@@ -79,52 +91,70 @@ export default async function UpsPage({ searchParams }: PageProps) {
       </section>
 
       <section>
-        <form className="mb-7 flex flex-col gap-3 lg:flex-row lg:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <Input name="q" defaultValue={q} placeholder="搜索 UP 主名称或 UID" className="h-11 rounded-md border-black/[0.06] bg-white pl-9 shadow-none" />
+        <form className="mb-7 flex flex-wrap items-center gap-3">
+          <div className="relative w-[320px] max-w-full shrink-0">
+            <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <Input name="q" defaultValue={q} placeholder="搜索 UP 主名称或 UID" className="rounded-md border-black/[0.06] bg-white pl-8 shadow-none" />
           </div>
-          <Select name="group" defaultValue={group || "ALL"}>
-            <SelectTrigger className="h-11 rounded-md border-black/[0.06] bg-white shadow-none lg:w-44">
-              <SelectValue placeholder="全部分组" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">全部分组</SelectItem>
-              {groups.map((item) => (
-                <SelectItem key={item.groupName} value={item.groupName}>
-                  {item.groupName}
-                </SelectItem>
+          {activeGroup !== "ALL" ? <input type="hidden" name="group" value={activeGroup} /> : null}
+          <div className="min-w-[260px] flex-1">
+            <div className="flex items-center gap-1 overflow-x-auto">
+              <Link
+                href={groupHref("ALL")}
+                className={[
+                  "flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-transparent px-3 text-sm transition",
+                  activeGroup === "ALL"
+                    ? "border-black/[0.055] bg-muted/70 text-slate-950"
+                    : "text-slate-600 hover:bg-muted/70 hover:text-slate-950",
+                ].join(" ")}
+              >
+                全部
+                <span className="text-xs text-slate-400">{totalCount}</span>
+              </Link>
+              {normalizedGroups.map((item) => (
+                <Link
+                  key={item.value}
+                  href={groupHref(item.value)}
+                  className={[
+                    "flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-transparent px-3 text-sm transition",
+                    activeGroup === item.value
+                      ? "border-black/[0.055] bg-muted/70 text-slate-950"
+                      : "text-slate-600 hover:bg-muted/70 hover:text-slate-950",
+                  ].join(" ")}
+                  title={`${item.name} (${item.count})`}
+                >
+                  <span className="max-w-28 truncate">{item.name}</span>
+                  <span className="text-xs text-slate-400">{item.count}</span>
+                </Link>
               ))}
-            </SelectContent>
-          </Select>
-          <Select name="status" defaultValue={status || "ALL"}>
-            <SelectTrigger className="h-11 rounded-md border-black/[0.06] bg-white shadow-none lg:w-36">
-              <SelectValue placeholder="全部状态" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">全部状态</SelectItem>
-              <SelectItem value="MONITORING">监控中</SelectItem>
-              <SelectItem value="PAUSED">已暂停</SelectItem>
-              <SelectItem value="ERROR">异常</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button type="submit" variant="outline" className="h-11 rounded-md border-black/[0.06] bg-white shadow-none">
-            <SlidersHorizontal className="size-4" />
-            筛选
-          </Button>
+              {!activeGroupExists ? (
+                <Link
+                  href={groupHref(activeGroup)}
+                  className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-black/[0.055] bg-muted/70 px-3 text-sm text-slate-950"
+                  title={activeGroup}
+                >
+                  <span className="max-w-28 truncate">{activeGroup}</span>
+                  <span className="text-xs text-slate-400">0</span>
+                </Link>
+              ) : null}
+            </div>
+          </div>
+          <div className="ml-auto flex shrink-0">
+            <UpStatusFilter q={q} group={activeGroup} status={status} />
+          </div>
         </form>
 
         <div className="overflow-x-auto">
         <Table className="min-w-[960px]">
           <TableHeader>
             <TableRow className="border-b border-black/[0.045] hover:bg-transparent">
-              <TableHead className="h-12 pl-0 text-slate-700">UP 主</TableHead>
+              <TableHead className="h-12 text-slate-700">UP 主</TableHead>
               <TableHead>分组</TableHead>
               <TableHead>粉丝数</TableHead>
               <TableHead>内容数</TableHead>
               <TableHead>最近更新</TableHead>
               <TableHead>状态</TableHead>
-              <TableHead className="pr-0 text-right">操作</TableHead>
+              <TableHead className="text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -137,7 +167,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
             ) : (
               creators.map((creator) => (
                 <TableRow key={creator.id} className="h-[72px] border-b border-slate-100 hover:bg-slate-50/70">
-                  <TableCell className="pl-0">
+                  <TableCell>
                     <div className="flex items-center gap-3">
                       {creator.avatarUrl ? (
                         <Image
@@ -174,7 +204,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
                       <div className="mt-1 max-w-56 truncate text-xs text-rose-600">{creator.lastError}</div>
                     ) : null}
                   </TableCell>
-                  <TableCell className="pr-0 text-right">
+                  <TableCell className="text-right">
                     <UpRowActions id={creator.id} status={creator.status} />
                   </TableCell>
                 </TableRow>

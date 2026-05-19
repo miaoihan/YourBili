@@ -48,7 +48,7 @@ export function UpCreateForm() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="h-10 rounded-lg bg-[#ec0065] px-5 text-[15px] font-medium shadow-[0_8px_16px_rgba(236,0,101,0.18)] hover:bg-[#d80061]">
+        <Button className="h-9 cursor-pointer rounded-md bg-[#ec0065] px-4 text-sm font-medium shadow-none hover:bg-[#d80061]">
           <Plus className="size-4" />
           添加 UP 主
         </Button>
