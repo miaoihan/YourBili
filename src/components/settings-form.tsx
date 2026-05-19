@@ -89,7 +89,7 @@ export function SettingsForm({ settings }: { settings: AppSetting }) {
             onClick={() => updateTheme("PINK")}
             disabled={isThemePending}
             className={[
-              "flex h-8 items-center gap-2 rounded px-3 text-sm transition disabled:opacity-60",
+              "flex h-8 cursor-pointer items-center gap-2 rounded px-3 text-sm transition disabled:cursor-not-allowed disabled:opacity-60",
               theme === "PINK" ? "bg-slate-100 text-slate-950" : "text-slate-600 hover:bg-slate-50",
             ].join(" ")}
           >
@@ -101,7 +101,7 @@ export function SettingsForm({ settings }: { settings: AppSetting }) {
             onClick={() => updateTheme("BLUE")}
             disabled={isThemePending}
             className={[
-              "flex h-8 items-center gap-2 rounded px-3 text-sm transition disabled:opacity-60",
+              "flex h-8 cursor-pointer items-center gap-2 rounded px-3 text-sm transition disabled:cursor-not-allowed disabled:opacity-60",
               theme === "BLUE" ? "bg-slate-100 text-slate-950" : "text-slate-600 hover:bg-slate-50",
             ].join(" ")}
           >
