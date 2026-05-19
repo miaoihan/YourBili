@@ -19,15 +19,9 @@ export function ColumnResizeHandle({
   minWidth,
   maxWidth,
 }: ColumnResizeHandleProps) {
-  const storageKey = `yourbili:${cssVar}`;
-
   useEffect(() => {
-    const stored = window.localStorage.getItem(storageKey);
-    const width = stored ? Number.parseInt(stored, 10) : defaultWidth;
-    if (Number.isFinite(width)) {
-      document.documentElement.style.setProperty(cssVar, `${clamp(width, minWidth, maxWidth)}px`);
-    }
-  }, [cssVar, defaultWidth, maxWidth, minWidth, storageKey]);
+    document.documentElement.style.setProperty(cssVar, `${clamp(defaultWidth, minWidth, maxWidth)}px`);
+  }, [cssVar, defaultWidth, maxWidth, minWidth]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
     event.preventDefault();
@@ -40,7 +34,6 @@ export function ColumnResizeHandle({
     function onPointerMove(moveEvent: PointerEvent) {
       const nextWidth = clamp(startWidth + moveEvent.clientX - startX, minWidth, maxWidth);
       document.documentElement.style.setProperty(cssVar, `${nextWidth}px`);
-      window.localStorage.setItem(storageKey, String(nextWidth));
     }
 
     function onPointerUp() {

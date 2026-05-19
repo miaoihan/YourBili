@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -168,6 +169,14 @@ function trendClass(value: number | null) {
   return "text-slate-500";
 }
 
+function NumberValue({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span className={cn("font-semibold tabular-nums text-slate-950", className)}>
+      {children}
+    </span>
+  );
+}
+
 function TrendLine({
   label,
   value,
@@ -180,7 +189,7 @@ function TrendLine({
   return (
     <div className="flex items-center gap-1.5 text-xs" title={value === null ? missingLabel : undefined}>
       <span className="w-10 text-slate-400">{label}</span>
-      <span className={cn("font-medium tabular-nums", trendClass(value))}>
+      <span className={cn("font-semibold tabular-nums", trendClass(value))}>
         {formatSignedNumber(value)}
       </span>
     </div>
@@ -503,7 +512,9 @@ export default async function ContentsPage({ searchParams }: PageProps) {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>{formatNumber(item.viewCount)}</TableCell>
+                    <TableCell>
+                      <NumberValue>{formatNumber(item.viewCount)}</NumberValue>
+                    </TableCell>
                     <TableCell>
                       <div className="space-y-1">
                         <TrendLine label="1h" value={trend?.views1h ?? null} />
@@ -512,12 +523,28 @@ export default async function ContentsPage({ searchParams }: PageProps) {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="font-medium">{formatNumber(trend?.interactionTotal ?? 0)}</div>
+                      <div>
+                        <NumberValue>{formatNumber(trend?.interactionTotal ?? 0)}</NumberValue>
+                      </div>
                       <div className="mt-1 text-xs text-slate-500">
-                        赞 {formatNumber(item.likeCount)} · 评 {formatNumber(item.replyCount)}
+                        赞{" "}
+                        <NumberValue className="text-xs text-slate-700">
+                          {formatNumber(item.likeCount)}
+                        </NumberValue>{" "}
+                        · 评{" "}
+                        <NumberValue className="text-xs text-slate-700">
+                          {formatNumber(item.replyCount)}
+                        </NumberValue>
                       </div>
                       <div className="mt-0.5 text-xs text-slate-500">
-                        弹幕 {formatNumber(item.danmakuCount)} · 分享 {formatNumber(item.shareCount)}
+                        弹幕{" "}
+                        <NumberValue className="text-xs text-slate-700">
+                          {formatNumber(item.danmakuCount)}
+                        </NumberValue>{" "}
+                        · 分享{" "}
+                        <NumberValue className="text-xs text-slate-700">
+                          {formatNumber(item.shareCount)}
+                        </NumberValue>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -530,11 +557,15 @@ export default async function ContentsPage({ searchParams }: PageProps) {
                     <TableCell>
                       <div className="text-xs">
                         <span className="text-slate-400">收藏</span>{" "}
-                        <span className="font-medium">{formatNumber(item.favoriteCount)}</span>
+                        <NumberValue className="text-xs text-slate-700">
+                          {formatNumber(item.favoriteCount)}
+                        </NumberValue>
                       </div>
                       <div className="mt-1 text-xs">
                         <span className="text-slate-400">投币</span>{" "}
-                        <span className="font-medium">{formatNumber(item.coinCount)}</span>
+                        <NumberValue className="text-xs text-slate-700">
+                          {formatNumber(item.coinCount)}
+                        </NumberValue>
                       </div>
                     </TableCell>
                     <TableCell>{formatDate(item.publishedAt)}</TableCell>

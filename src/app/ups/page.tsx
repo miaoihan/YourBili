@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Search } from "lucide-react";
@@ -42,6 +43,8 @@ const columnWidths = {
   name: "var(--ups-name-col-width, 220px)",
   followers: "var(--ups-followers-col-width, 100px)",
   followerTrend: "var(--ups-follower-trend-col-width, 124px)",
+  views: "var(--ups-views-col-width, 108px)",
+  viewTrend: "var(--ups-view-trend-col-width, 124px)",
   likes: "var(--ups-likes-col-width, 100px)",
   likeTrend: "var(--ups-like-trend-col-width, 112px)",
   videos: "var(--ups-videos-col-width, 110px)",
@@ -68,15 +71,40 @@ type CreatorSnapshot = {
   likeCount: number | null;
 };
 
+type ContentViewSnapshot = {
+  contentId: string | null;
+  capturedAt: Date;
+  viewCount: number | null;
+};
+
+type ContentViewItem = {
+  id: string;
+  creatorId: string;
+  viewCount: number;
+};
+
 type UpSortKey =
   | "name"
   | "groupName"
   | "followerCount"
+  | "followersTrend"
+  | "followers1h"
   | "followers24h"
+  | "followers7d"
+  | "viewCount"
+  | "viewsTrend"
+  | "views1h"
+  | "views24h"
+  | "views7d"
   | "likeCount"
+  | "likesTrend"
+  | "likes1h"
   | "likes24h"
+  | "likes7d"
   | "videoCount"
+  | "posts1h"
   | "posts24h"
+  | "posts7d"
   | "lastFetchedAt"
   | "status";
 
@@ -84,11 +112,24 @@ const UP_SORT_KEYS = new Set<UpSortKey>([
   "name",
   "groupName",
   "followerCount",
+  "followersTrend",
+  "followers1h",
   "followers24h",
+  "followers7d",
+  "viewCount",
+  "viewsTrend",
+  "views1h",
+  "views24h",
+  "views7d",
   "likeCount",
+  "likesTrend",
+  "likes1h",
   "likes24h",
+  "likes7d",
   "videoCount",
+  "posts1h",
   "posts24h",
+  "posts7d",
   "lastFetchedAt",
   "status",
 ]);
@@ -118,9 +159,64 @@ function latestSnapshotAtOrBefore(
   );
 }
 
+function latestContentSnapshotAtOrBefore(
+  snapshotsByContentId: Map<string, ContentViewSnapshot[]>,
+  contentId: string,
+  cutoff: Date,
+) {
+  const snapshots = snapshotsByContentId.get(contentId) ?? [];
+  return snapshots.find(
+    (snapshot) =>
+      snapshot.contentId === contentId && snapshot.capturedAt.getTime() <= cutoff.getTime(),
+  );
+}
+
 function delta(current: number, baseline: number | null | undefined) {
   if (baseline === null || baseline === undefined) return null;
   return current - baseline;
+}
+
+function trendSortPriority(
+  oneHour: number | null | undefined,
+  oneDay: number | null | undefined,
+  sevenDays: number | null | undefined,
+) {
+  if (oneHour !== null && oneHour !== undefined) return { rank: 0, value: oneHour };
+  if (oneDay !== null && oneDay !== undefined) return { rank: 1, value: oneDay };
+  if (sevenDays !== null && sevenDays !== undefined) return { rank: 2, value: sevenDays };
+  return { rank: 3, value: null };
+}
+
+function compareTrendPriority(
+  a: ReturnType<typeof trendSortPriority>,
+  b: ReturnType<typeof trendSortPriority>,
+  order: SortOrder,
+) {
+  const rankResult = a.rank - b.rank;
+  if (rankResult !== 0) return rankResult;
+  return compareNullableNumber(a.value, b.value, order);
+}
+
+function sumContentViews(items: ContentViewItem[]) {
+  return items.reduce((total, item) => total + item.viewCount, 0);
+}
+
+function contentViewDelta(
+  items: ContentViewItem[],
+  snapshotsByContentId: Map<string, ContentViewSnapshot[]>,
+  cutoff: Date,
+) {
+  let total = 0;
+  let knownCount = 0;
+
+  for (const item of items) {
+    const baseline = latestContentSnapshotAtOrBefore(snapshotsByContentId, item.id, cutoff)?.viewCount;
+    if (baseline === null || baseline === undefined) continue;
+    total += item.viewCount - baseline;
+    knownCount += 1;
+  }
+
+  return knownCount > 0 ? total : null;
 }
 
 function trendClass(value: number | null) {
@@ -128,6 +224,14 @@ function trendClass(value: number | null) {
   if (value > 0) return "text-rose-600";
   if (value < 0) return "text-emerald-600";
   return "text-slate-500";
+}
+
+function NumberValue({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span className={cn("font-semibold tabular-nums text-slate-950", className)}>
+      {children}
+    </span>
+  );
 }
 
 function TrendLine({
@@ -142,7 +246,7 @@ function TrendLine({
   return (
     <div className="flex items-center gap-1.5 text-xs" title={value === null ? missingLabel : undefined}>
       <span className="w-10 text-slate-400">{label}</span>
-      <span className={cn("font-medium tabular-nums", trendClass(value))}>
+      <span className={cn("font-semibold tabular-nums", trendClass(value))}>
         {formatSignedNumber(value)}
       </span>
     </div>
@@ -153,7 +257,7 @@ function CountLine({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center gap-1.5 text-xs" title="按本地内容库发布时间统计">
       <span className="w-10 text-slate-400">{label}</span>
-      <span className="font-medium tabular-nums text-slate-600">{formatSignedNumber(value)}</span>
+      <span className="font-semibold tabular-nums text-slate-600">{formatSignedNumber(value)}</span>
     </div>
   );
 }
@@ -192,7 +296,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
     prisma.upCreator.count(),
   ]);
   const creatorIds = creators.map((creator) => creator.id);
-  const [snapshots, recentPosts24h, recentPosts7d] = creatorIds.length
+  const [snapshots, contentItems, contentViewSnapshots, recentPosts1h, recentPosts24h, recentPosts7d] = creatorIds.length
     ? await Promise.all([
         prisma.metricSnapshot.findMany({
           where: {
@@ -206,6 +310,39 @@ export default async function UpsPage({ searchParams }: PageProps) {
             likeCount: true,
           },
           orderBy: { capturedAt: "desc" },
+        }),
+        prisma.contentItem.findMany({
+          where: {
+            creatorId: { in: creatorIds },
+          },
+          select: {
+            id: true,
+            creatorId: true,
+            viewCount: true,
+          },
+        }),
+        prisma.metricSnapshot.findMany({
+          where: {
+            contentId: { not: null },
+            content: {
+              creatorId: { in: creatorIds },
+            },
+            capturedAt: { gte: new Date(now.getTime() - 8 * DAY_MS) },
+          },
+          select: {
+            contentId: true,
+            capturedAt: true,
+            viewCount: true,
+          },
+          orderBy: { capturedAt: "desc" },
+        }),
+        prisma.contentItem.groupBy({
+          by: ["creatorId"],
+          where: {
+            creatorId: { in: creatorIds },
+            publishedAt: { gte: oneHourAgo },
+          },
+          _count: { _all: true },
         }),
         prisma.contentItem.groupBy({
           by: ["creatorId"],
@@ -224,7 +361,23 @@ export default async function UpsPage({ searchParams }: PageProps) {
           _count: { _all: true },
         }),
       ])
-    : [[], [], []];
+    : [[], [], [], [], [], []];
+  const contentItemsByCreatorId = new Map<string, ContentViewItem[]>();
+  for (const item of contentItems) {
+    const list = contentItemsByCreatorId.get(item.creatorId) ?? [];
+    list.push(item);
+    contentItemsByCreatorId.set(item.creatorId, list);
+  }
+  const contentViewSnapshotsByContentId = new Map<string, ContentViewSnapshot[]>();
+  for (const snapshot of contentViewSnapshots) {
+    if (!snapshot.contentId) continue;
+    const list = contentViewSnapshotsByContentId.get(snapshot.contentId) ?? [];
+    list.push(snapshot);
+    contentViewSnapshotsByContentId.set(snapshot.contentId, list);
+  }
+  const posts1hByCreatorId = new Map(
+    recentPosts1h.map((item) => [item.creatorId, item._count._all]),
+  );
   const posts24hByCreatorId = new Map(
     recentPosts24h.map((item) => [item.creatorId, item._count._all]),
   );
@@ -236,6 +389,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
       const h1 = latestSnapshotAtOrBefore(snapshots, creator.id, oneHourAgo);
       const d1 = latestSnapshotAtOrBefore(snapshots, creator.id, oneDayAgo);
       const d7 = latestSnapshotAtOrBefore(snapshots, creator.id, sevenDaysAgo);
+      const creatorContentItems = contentItemsByCreatorId.get(creator.id) ?? [];
 
       return [
         creator.id,
@@ -243,8 +397,14 @@ export default async function UpsPage({ searchParams }: PageProps) {
           followers1h: delta(creator.followerCount, h1?.followerCount),
           followers24h: delta(creator.followerCount, d1?.followerCount),
           followers7d: delta(creator.followerCount, d7?.followerCount),
+          viewTotal: sumContentViews(creatorContentItems),
+          views1h: contentViewDelta(creatorContentItems, contentViewSnapshotsByContentId, oneHourAgo),
+          views24h: contentViewDelta(creatorContentItems, contentViewSnapshotsByContentId, oneDayAgo),
+          views7d: contentViewDelta(creatorContentItems, contentViewSnapshotsByContentId, sevenDaysAgo),
+          likes1h: delta(creator.likeCount, h1?.likeCount),
           likes24h: delta(creator.likeCount, d1?.likeCount),
           likes7d: delta(creator.likeCount, d7?.likeCount),
+          posts1h: posts1hByCreatorId.get(creator.id) ?? 0,
           posts24h: posts24hByCreatorId.get(creator.id) ?? 0,
           posts7d: posts7dByCreatorId.get(creator.id) ?? 0,
         },
@@ -260,13 +420,50 @@ export default async function UpsPage({ searchParams }: PageProps) {
         if (sort === "name") result = compareString(a.name, b.name, order);
         if (sort === "groupName") result = compareString(a.groupName, b.groupName, order);
         if (sort === "followerCount") result = compareNumber(a.followerCount, b.followerCount, order);
+        if (sort === "followersTrend") {
+          result = compareTrendPriority(
+            trendSortPriority(trendA?.followers1h, trendA?.followers24h, trendA?.followers7d),
+            trendSortPriority(trendB?.followers1h, trendB?.followers24h, trendB?.followers7d),
+            order,
+          );
+        }
+        if (sort === "followers1h") {
+          result = compareNullableNumber(trendA?.followers1h, trendB?.followers1h, order);
+        }
         if (sort === "followers24h") {
           result = compareNullableNumber(trendA?.followers24h, trendB?.followers24h, order);
         }
+        if (sort === "followers7d") {
+          result = compareNullableNumber(trendA?.followers7d, trendB?.followers7d, order);
+        }
+        if (sort === "viewCount") {
+          result = compareNumber(trendA?.viewTotal ?? a.viewCount, trendB?.viewTotal ?? b.viewCount, order);
+        }
+        if (sort === "viewsTrend") {
+          result = compareTrendPriority(
+            trendSortPriority(trendA?.views1h, trendA?.views24h, trendA?.views7d),
+            trendSortPriority(trendB?.views1h, trendB?.views24h, trendB?.views7d),
+            order,
+          );
+        }
+        if (sort === "views1h") result = compareNullableNumber(trendA?.views1h, trendB?.views1h, order);
+        if (sort === "views24h") result = compareNullableNumber(trendA?.views24h, trendB?.views24h, order);
+        if (sort === "views7d") result = compareNullableNumber(trendA?.views7d, trendB?.views7d, order);
         if (sort === "likeCount") result = compareNumber(a.likeCount, b.likeCount, order);
+        if (sort === "likesTrend") {
+          result = compareTrendPriority(
+            trendSortPriority(trendA?.likes1h, trendA?.likes24h, trendA?.likes7d),
+            trendSortPriority(trendB?.likes1h, trendB?.likes24h, trendB?.likes7d),
+            order,
+          );
+        }
+        if (sort === "likes1h") result = compareNullableNumber(trendA?.likes1h, trendB?.likes1h, order);
         if (sort === "likes24h") result = compareNullableNumber(trendA?.likes24h, trendB?.likes24h, order);
+        if (sort === "likes7d") result = compareNullableNumber(trendA?.likes7d, trendB?.likes7d, order);
         if (sort === "videoCount") result = compareNumber(a.videoCount, b.videoCount, order);
+        if (sort === "posts1h") result = compareNumber(trendA?.posts1h ?? 0, trendB?.posts1h ?? 0, order);
         if (sort === "posts24h") result = compareNumber(trendA?.posts24h ?? 0, trendB?.posts24h ?? 0, order);
+        if (sort === "posts7d") result = compareNumber(trendA?.posts7d ?? 0, trendB?.posts7d ?? 0, order);
         if (sort === "lastFetchedAt") result = compareNullableDate(a.lastFetchedAt, b.lastFetchedAt, order);
         if (sort === "status") result = compareString(statusLabel(a.status), statusLabel(b.status), order);
 
@@ -295,13 +492,13 @@ export default async function UpsPage({ searchParams }: PageProps) {
     return query ? `/ups?${query}` : "/ups";
   }
 
-  function sortHref(key: UpSortKey, defaultOrder: SortOrder = "desc") {
+  function sortHref(key: UpSortKey, defaultOrder: SortOrder = "desc", isActive = sort === key) {
     const next = new URLSearchParams();
     if (q) next.set("q", q);
     if (activeGroup !== "ALL") next.set("group", activeGroup);
     if (status && status !== "ALL") next.set("status", status);
     next.set("sort", key);
-    next.set("order", sort === key ? (order === "asc" ? "desc" : "asc") : defaultOrder);
+    next.set("order", isActive ? (order === "asc" ? "desc" : "asc") : defaultOrder);
     const query = next.toString();
     return `/ups?${query}`;
   }
@@ -377,11 +574,13 @@ export default async function UpsPage({ searchParams }: PageProps) {
           </div>
         </form>
 
-        <Table className="min-w-[1240px]">
+        <Table className="min-w-[1520px] [&_td:last-child]:px-2 [&_th:last-child]:px-2">
           <colgroup>
             <col style={{ width: columnWidths.name }} />
             <col style={{ width: columnWidths.followers }} />
             <col style={{ width: columnWidths.followerTrend }} />
+            <col style={{ width: columnWidths.views }} />
+            <col style={{ width: columnWidths.viewTrend }} />
             <col style={{ width: columnWidths.likes }} />
             <col style={{ width: columnWidths.likeTrend }} />
             <col style={{ width: columnWidths.videos }} />
@@ -409,14 +608,47 @@ export default async function UpsPage({ searchParams }: PageProps) {
               </TableHead>
               <TableHead className="relative">
                 <SortHeader
-                  href={sortHref("followers24h")}
-                  active={sort === "followers24h"}
+                  href={sortHref(
+                    "followersTrend",
+                    "desc",
+                    sort === "followersTrend" ||
+                      sort === "followers1h" ||
+                      sort === "followers24h" ||
+                      sort === "followers7d",
+                  )}
+                  active={
+                    sort === "followersTrend" ||
+                    sort === "followers1h" ||
+                    sort === "followers24h" ||
+                    sort === "followers7d"
+                  }
                   order={order}
-                  title="按 24h 涨粉排序"
+                  title="排序优先级：1h，其次 24h，再其次 7d"
                 >
                   涨粉趋势
                 </SortHeader>
                 <ColumnResizeHandle cssVar="--ups-follower-trend-col-width" defaultWidth={124} minWidth={100} maxWidth={220} />
+              </TableHead>
+              <TableHead className="relative">
+                <SortHeader href={sortHref("viewCount")} active={sort === "viewCount"} order={order}>
+                  播放量
+                </SortHeader>
+                <ColumnResizeHandle cssVar="--ups-views-col-width" defaultWidth={108} minWidth={88} maxWidth={190} />
+              </TableHead>
+              <TableHead className="relative">
+                <SortHeader
+                  href={sortHref(
+                    "viewsTrend",
+                    "desc",
+                    sort === "viewsTrend" || sort === "views1h" || sort === "views24h" || sort === "views7d",
+                  )}
+                  active={sort === "viewsTrend" || sort === "views1h" || sort === "views24h" || sort === "views7d"}
+                  order={order}
+                  title="排序优先级：1h，其次 24h，再其次 7d"
+                >
+                  播放趋势
+                </SortHeader>
+                <ColumnResizeHandle cssVar="--ups-view-trend-col-width" defaultWidth={124} minWidth={100} maxWidth={220} />
               </TableHead>
               <TableHead className="relative">
                 <SortHeader href={sortHref("likeCount")} active={sort === "likeCount"} order={order}>
@@ -426,10 +658,14 @@ export default async function UpsPage({ searchParams }: PageProps) {
               </TableHead>
               <TableHead className="relative">
                 <SortHeader
-                  href={sortHref("likes24h")}
-                  active={sort === "likes24h"}
+                  href={sortHref(
+                    "likesTrend",
+                    "desc",
+                    sort === "likesTrend" || sort === "likes1h" || sort === "likes24h" || sort === "likes7d",
+                  )}
+                  active={sort === "likesTrend" || sort === "likes1h" || sort === "likes24h" || sort === "likes7d"}
                   order={order}
-                  title="按 24h 获赞增长排序"
+                  title="排序优先级：1h，其次 24h，再其次 7d"
                 >
                   获赞趋势
                 </SortHeader>
@@ -444,9 +680,9 @@ export default async function UpsPage({ searchParams }: PageProps) {
               <TableHead className="relative">
                 <SortHeader
                   href={sortHref("posts24h")}
-                  active={sort === "posts24h"}
+                  active={sort === "posts1h" || sort === "posts24h" || sort === "posts7d"}
                   order={order}
-                  title="按 24h 新增投稿排序"
+                  title="默认按 24h 新增投稿排序"
                 >
                   新增投稿
                 </SortHeader>
@@ -465,7 +701,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
                 <ColumnResizeHandle cssVar="--ups-status-col-width" defaultWidth={118} minWidth={92} maxWidth={200} />
               </TableHead>
               <TableHead
-                className="sticky right-0 z-20 bg-muted/70 px-1 text-center shadow-[-1px_0_0_rgba(15,23,42,0.06)]"
+                className="sticky right-0 z-20 bg-muted/70 text-center shadow-[-1px_0_0_rgba(15,23,42,0.06)]"
                 style={actionsColumnStyle}
               >
                 操作
@@ -475,7 +711,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
           <TableBody>
             {sortedCreators.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} className="h-32 text-center text-slate-500">
+                <TableCell colSpan={12} className="h-32 text-center text-slate-500">
                   暂无 UP 主。添加 UID 后会先抓取公开名片信息。
                 </TableCell>
               </TableRow>
@@ -513,7 +749,9 @@ export default async function UpsPage({ searchParams }: PageProps) {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>{formatNumber(creator.followerCount)}</TableCell>
+                    <TableCell>
+                      <NumberValue>{formatNumber(creator.followerCount)}</NumberValue>
+                    </TableCell>
                     <TableCell>
                       <div className="space-y-1">
                         <TrendLine label="1h" value={trend?.followers1h ?? null} />
@@ -521,19 +759,40 @@ export default async function UpsPage({ searchParams }: PageProps) {
                         <TrendLine label="7d" value={trend?.followers7d ?? null} />
                       </div>
                     </TableCell>
-                    <TableCell>{formatNumber(creator.likeCount)}</TableCell>
+                    <TableCell>
+                      <NumberValue>{formatNumber(trend?.viewTotal ?? creator.viewCount)}</NumberValue>
+                    </TableCell>
                     <TableCell>
                       <div className="space-y-1">
+                        <TrendLine label="1h" value={trend?.views1h ?? null} />
+                        <TrendLine label="24h" value={trend?.views24h ?? null} />
+                        <TrendLine label="7d" value={trend?.views7d ?? null} />
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <NumberValue>{formatNumber(creator.likeCount)}</NumberValue>
+                    </TableCell>
+                    <TableCell>
+                      <div className="space-y-1">
+                        <TrendLine label="1h" value={trend?.likes1h ?? null} />
                         <TrendLine label="24h" value={trend?.likes24h ?? null} />
                         <TrendLine label="7d" value={trend?.likes7d ?? null} />
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="font-medium">{formatNumber(creator.videoCount)}</div>
-                      <div className="mt-1 text-xs text-slate-500">入库 {creator._count.contents}</div>
+                      <div>
+                        <NumberValue>{formatNumber(creator.videoCount)}</NumberValue>
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500">
+                        入库{" "}
+                        <NumberValue className="text-xs text-slate-700">
+                          {formatNumber(creator._count.contents)}
+                        </NumberValue>
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1">
+                        <CountLine label="1h" value={trend?.posts1h ?? 0} />
                         <CountLine label="24h" value={trend?.posts24h ?? 0} />
                         <CountLine label="7d" value={trend?.posts7d ?? 0} />
                       </div>
@@ -548,7 +807,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
                       ) : null}
                     </TableCell>
                     <TableCell
-                      className="sticky right-0 z-10 bg-white px-1 text-center shadow-[-1px_0_0_rgba(15,23,42,0.06)] group-hover/row:bg-slate-50"
+                      className="sticky right-0 z-10 bg-white text-center shadow-[-1px_0_0_rgba(15,23,42,0.06)] group-hover/row:bg-slate-50"
                       style={actionsColumnStyle}
                     >
                       <UpRowActions

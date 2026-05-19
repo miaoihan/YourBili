@@ -8,7 +8,6 @@ import {
   Clock3,
   Home,
   Settings,
-  Tv,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -31,12 +30,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-white text-slate-950">
       <SchedulerBoot />
       <aside className="fixed inset-y-0 left-0 hidden w-[260px] border-r border-[#f0f1f4] bg-[#F7F7F7] px-4 py-8 lg:block">
-        <div className="mb-10 flex items-center gap-5 px-2">
-          <div className="flex size-8 items-center justify-center rounded-md bg-[var(--app-primary-soft)] text-[var(--app-primary)] ring-1 ring-[var(--app-primary-ring)]">
-            <Tv className="size-5" />
-          </div>
-          <div>
-            <div className="text-[15px] font-semibold tracking-normal">B站 UP 主监控系统</div>
+        <div className="mb-10 px-2">
+          <div className="min-w-0">
+            <div className="text-[28px] font-black leading-none tracking-normal text-slate-950">
+              <span className="text-[var(--app-primary)]">Y</span>our
+              <span className="text-[var(--app-primary)]">B</span>ili
+            </div>
+            <div className="mt-2 text-xs font-medium text-slate-500">B站UP主监控系统</div>
           </div>
         </div>
 
