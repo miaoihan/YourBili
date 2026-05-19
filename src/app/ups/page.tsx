@@ -11,10 +11,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { GroupManager } from "@/components/group-manager";
 import { UpCreateForm } from "@/components/up-create-form";
 import { UpRowActions } from "@/components/up-row-actions";
 import { UpStatusFilter } from "@/components/up-status-filter";
 import { prisma } from "@/lib/db";
+import { listCreatorGroups } from "@/lib/groups";
 import { formatDateTime, formatNumber, statusLabel } from "@/lib/view-format";
 
 type PageProps = {
@@ -35,7 +37,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
   const group = params.group?.trim();
   const status = params.status?.trim();
 
-  const [creators, groupCounts, totalCount] = await Promise.all([
+  const [creators, groups, totalCount] = await Promise.all([
     prisma.upCreator.findMany({
       where: {
         ...(q
@@ -53,17 +55,13 @@ export default async function UpsPage({ searchParams }: PageProps) {
       include: { _count: { select: { contents: true } } },
       orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
     }),
-    prisma.upCreator.groupBy({
-      by: ["groupName"],
-      _count: { _all: true },
-      orderBy: { groupName: "asc" },
-    }),
+    listCreatorGroups(),
     prisma.upCreator.count(),
   ]);
-  const normalizedGroups = groupCounts.map((item) => ({
-    name: item.groupName || "未分组",
-    value: item.groupName,
-    count: item._count._all,
+  const normalizedGroups = groups.map((item) => ({
+    name: item.name,
+    value: item.name,
+    count: item.count,
   }));
   const activeGroup = group || "ALL";
   const activeGroupExists =
@@ -86,12 +84,15 @@ export default async function UpsPage({ searchParams }: PageProps) {
             <h1 className="text-2xl font-semibold tracking-normal">UP 主管理</h1>
             <p className="mt-1 text-sm text-slate-500">管理和监控关注的 B 站 UP 主</p>
           </div>
-          <UpCreateForm />
+          <div className="flex flex-wrap items-center gap-2">
+            <UpCreateForm groups={groups.map((item) => item.name)} />
+            <GroupManager groups={groups} />
+          </div>
         </div>
       </section>
 
       <section>
-        <form className="mb-7 flex flex-wrap items-center gap-3">
+        <form className="mb-4 flex flex-wrap items-center gap-3">
           <div className="relative w-[320px] max-w-full shrink-0">
             <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <Input name="q" defaultValue={q} placeholder="搜索 UP 主名称或 UID" className="rounded-md border-black/[0.06] bg-white pl-8 shadow-none" />
@@ -205,7 +206,13 @@ export default async function UpsPage({ searchParams }: PageProps) {
                     ) : null}
                   </TableCell>
                   <TableCell className="text-right">
-                    <UpRowActions id={creator.id} status={creator.status} />
+                    <UpRowActions
+                      id={creator.id}
+                      status={creator.status}
+                      name={creator.name}
+                      groupName={creator.groupName}
+                      groups={groups.map((item) => item.name)}
+                    />
                   </TableCell>
                 </TableRow>
               ))

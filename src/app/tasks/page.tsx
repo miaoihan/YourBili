@@ -10,6 +10,7 @@ import {
 import { TaskActions } from "@/components/task-actions";
 import { TaskCreateForm } from "@/components/task-create-form";
 import { ensureSettings, prisma } from "@/lib/db";
+import { listCreatorGroups } from "@/lib/groups";
 import { formatDateTime, statusLabel, targetModeLabel } from "@/lib/view-format";
 
 export const dynamic = "force-dynamic";
@@ -35,11 +36,7 @@ export default async function TasksPage() {
       select: { id: true, name: true, mid: true, groupName: true },
       orderBy: { updatedAt: "desc" },
     }),
-    prisma.upCreator.findMany({
-      distinct: ["groupName"],
-      select: { groupName: true },
-      orderBy: { groupName: "asc" },
-    }),
+    listCreatorGroups(),
     ensureSettings(),
   ]);
 
@@ -53,7 +50,7 @@ export default async function TasksPage() {
           </div>
           <TaskCreateForm
             creators={creators}
-            groups={groups.map((item) => item.groupName)}
+            groups={groups.map((item) => item.name)}
             defaultInterval={settings.defaultIntervalMinutes}
           />
         </div>

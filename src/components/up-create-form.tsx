@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function UpCreateForm() {
+export function UpCreateForm({ groups = [] }: { groups?: string[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +65,12 @@ export function UpCreateForm() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="groupName">分组</Label>
-            <Input id="groupName" name="groupName" placeholder="未分组" />
+            <Input id="groupName" name="groupName" placeholder="未分组" list="up-group-options" />
+            <datalist id="up-group-options">
+              {groups.map((group) => (
+                <option key={group} value={group} />
+              ))}
+            </datalist>
           </div>
           {error ? <div className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
           <Button type="submit" disabled={isPending} className="w-full bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)]">

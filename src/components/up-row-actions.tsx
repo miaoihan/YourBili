@@ -5,15 +5,37 @@ import { useState, useTransition } from "react";
 import { BarChart3, MoreHorizontal, Pause, Play, RefreshCw, Settings, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
-export function UpRowActions({ id, status }: { id: string; status: string }) {
+export function UpRowActions({
+  id,
+  status,
+  name,
+  groupName,
+  groups,
+}: {
+  id: string;
+  status: string;
+  name: string;
+  groupName: string;
+  groups: string[];
+}) {
   const router = useRouter();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -23,9 +45,26 @@ export function UpRowActions({ id, status }: { id: string; status: string }) {
     const payload = (await response.json()) as { ok: boolean; error?: string };
     if (!response.ok || !payload.ok) {
       setError(payload.error || "操作失败");
-      return;
+      return false;
     }
     router.refresh();
+    return true;
+  }
+
+  function onSettingsSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(async () => {
+      const ok = await mutate(`/api/ups/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: formData.get("name"),
+          groupName: formData.get("groupName") || "未分组",
+        }),
+      });
+      if (ok) setSettingsOpen(false);
+    });
   }
 
   return (
@@ -40,13 +79,43 @@ export function UpRowActions({ id, status }: { id: string; status: string }) {
         className="size-8 text-slate-700"
         disabled={isPending}
         title="立即同步"
-        onClick={() => startTransition(() => mutate(`/api/ups/${id}/sync`, { method: "POST" }))}
+        onClick={() =>
+          startTransition(() => {
+            void mutate(`/api/ups/${id}/sync`, { method: "POST" });
+          })
+        }
       >
         <RefreshCw className="size-4" />
       </Button>
-      <Button variant="ghost" size="icon" className="size-8 text-slate-700" title="设置">
+      <Button variant="ghost" size="icon" className="size-8 text-slate-700" title="设置" onClick={() => setSettingsOpen(true)}>
         <Settings className="size-4" />
       </Button>
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>UP 主设置</DialogTitle>
+            <DialogDescription>修改展示名称和所属分组。</DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={onSettingsSubmit}>
+            <div className="space-y-2">
+              <Label htmlFor={`name-${id}`}>名称</Label>
+              <Input id={`name-${id}`} name="name" defaultValue={name} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`group-${id}`}>分组</Label>
+              <Input id={`group-${id}`} name="groupName" defaultValue={groupName} list={`group-options-${id}`} />
+              <datalist id={`group-options-${id}`}>
+                {groups.map((group) => (
+                  <option key={group} value={group} />
+                ))}
+              </datalist>
+            </div>
+            <Button type="submit" disabled={isPending} className="w-full bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)]">
+              {isPending ? "保存中..." : "保存设置"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" className="size-8 text-slate-700" disabled={isPending}>
@@ -56,13 +125,13 @@ export function UpRowActions({ id, status }: { id: string; status: string }) {
         <DropdownMenuContent align="end">
           <DropdownMenuItem
             onClick={() =>
-              startTransition(() =>
-                mutate(`/api/ups/${id}`, {
+              startTransition(() => {
+                void mutate(`/api/ups/${id}`, {
                   method: "PATCH",
                   headers: { "content-type": "application/json" },
                   body: JSON.stringify({ status: status === "PAUSED" ? "MONITORING" : "PAUSED" }),
-                }),
-              )
+                });
+              })
             }
           >
             {status === "PAUSED" ? <Play className="size-4" /> : <Pause className="size-4" />}
@@ -71,7 +140,11 @@ export function UpRowActions({ id, status }: { id: string; status: string }) {
           <DropdownMenuSeparator />
           <DropdownMenuItem
             className="text-rose-600 focus:text-rose-600"
-            onClick={() => startTransition(() => mutate(`/api/ups/${id}`, { method: "DELETE" }))}
+            onClick={() =>
+              startTransition(() => {
+                void mutate(`/api/ups/${id}`, { method: "DELETE" });
+              })
+            }
           >
             <Trash2 className="size-4" />
             删除

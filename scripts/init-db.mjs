@@ -8,7 +8,13 @@ const tableCheck = spawnSync("sqlite3", ["data/yourbili.db", ".tables"], {
 });
 
 if (tableCheck.status === 0 && tableCheck.stdout.includes("UpCreator")) {
-  console.log("Database already initialized at data/yourbili.db");
+  const push = spawnSync("pnpm", ["prisma", "db", "push"], {
+    stdio: "inherit",
+  });
+  if (push.status !== 0) {
+    process.exit(push.status || 1);
+  }
+  console.log("Database schema synced at data/yourbili.db");
   process.exit(0);
 }
 

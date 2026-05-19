@@ -39,6 +39,12 @@ export async function createOrUpdateCreatorFromInput(input: {
   const groupName = input.groupName?.trim() || DEFAULT_GROUP_NAME;
   const now = new Date();
 
+  await prisma.creatorGroup.upsert({
+    where: { name: groupName },
+    create: { name: groupName },
+    update: {},
+  });
+
   const creator = await prisma.upCreator.upsert({
     where: { mid },
     create: {

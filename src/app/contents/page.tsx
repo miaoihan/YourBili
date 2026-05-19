@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { prisma } from "@/lib/db";
+import { listCreatorGroups } from "@/lib/groups";
 import { formatDate, formatNumber } from "@/lib/view-format";
 
 type PageProps = {
@@ -58,11 +59,7 @@ export default async function ContentsPage({ searchParams }: PageProps) {
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
-    prisma.upCreator.findMany({
-      distinct: ["groupName"],
-      select: { groupName: true },
-      orderBy: { groupName: "asc" },
-    }),
+    listCreatorGroups(),
   ]);
 
   return (
@@ -85,8 +82,8 @@ export default async function ContentsPage({ searchParams }: PageProps) {
             <SelectContent>
               <SelectItem value="ALL">全部分组</SelectItem>
               {groups.map((item) => (
-                <SelectItem key={item.groupName} value={item.groupName}>
-                  {item.groupName}
+                <SelectItem key={item.name} value={item.name}>
+                  {item.name}
                 </SelectItem>
               ))}
             </SelectContent>
