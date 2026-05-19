@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/http";
 import { prisma } from "@/lib/db";
-import { normalizeGroupName } from "@/lib/groups";
+import { ensureCreatorGroup, normalizeGroupName } from "@/lib/groups";
 
 const updateUpSchema = z.object({
   groupName: z.string().min(1).optional(),
@@ -15,11 +15,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const body = updateUpSchema.parse(await request.json());
     if (body.groupName) {
       body.groupName = normalizeGroupName(body.groupName);
-      await prisma.creatorGroup.upsert({
-        where: { name: body.groupName },
-        create: { name: body.groupName },
-        update: {},
-      });
+      await ensureCreatorGroup(body.groupName);
     }
     const creator = await prisma.upCreator.update({
       where: { id },

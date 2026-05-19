@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { BarChart3, MoreHorizontal, Pause, Play, RefreshCw, Settings, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GroupComboboxInput } from "@/components/group-combobox-input";
 import {
   Dialog,
   DialogContent,
@@ -68,15 +69,15 @@ export function UpRowActions({
   }
 
   return (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-center gap-px">
       {error ? <span className="max-w-40 truncate text-xs text-rose-600">{error}</span> : null}
-      <Button variant="ghost" size="icon" className="size-8 text-slate-700" title="趋势">
-        <BarChart3 className="size-4" />
+      <Button variant="ghost" size="icon" className="size-6 text-slate-700" title="趋势">
+        <BarChart3 className="size-3.5" />
       </Button>
       <Button
         variant="ghost"
         size="icon"
-        className="size-8 text-slate-700"
+        className="size-6 text-slate-700"
         disabled={isPending}
         title="立即同步"
         onClick={() =>
@@ -85,10 +86,10 @@ export function UpRowActions({
           })
         }
       >
-        <RefreshCw className="size-4" />
+        <RefreshCw className="size-3.5" />
       </Button>
-      <Button variant="ghost" size="icon" className="size-8 text-slate-700" title="设置" onClick={() => setSettingsOpen(true)}>
-        <Settings className="size-4" />
+      <Button variant="ghost" size="icon" className="size-6 text-slate-700" title="设置" onClick={() => setSettingsOpen(true)}>
+        <Settings className="size-3.5" />
       </Button>
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="sm:max-w-md">
@@ -103,12 +104,7 @@ export function UpRowActions({
             </div>
             <div className="space-y-2">
               <Label htmlFor={`group-${id}`}>分组</Label>
-              <Input id={`group-${id}`} name="groupName" defaultValue={groupName} list={`group-options-${id}`} />
-              <datalist id={`group-options-${id}`}>
-                {groups.map((group) => (
-                  <option key={group} value={group} />
-                ))}
-              </datalist>
+              <GroupComboboxInput id={`group-${id}`} name="groupName" defaultValue={groupName} groups={groups} />
             </div>
             <Button type="submit" disabled={isPending} className="w-full bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)]">
               {isPending ? "保存中..." : "保存设置"}
@@ -118,8 +114,8 @@ export function UpRowActions({
       </Dialog>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="size-8 text-slate-700" disabled={isPending}>
-            <MoreHorizontal className="size-4" />
+          <Button variant="ghost" size="icon" className="size-6 text-slate-700" disabled={isPending}>
+            <MoreHorizontal className="size-3.5" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

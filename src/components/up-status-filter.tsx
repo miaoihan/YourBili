@@ -13,9 +13,11 @@ type UpStatusFilterProps = {
   q?: string;
   group?: string;
   status?: string;
+  sort?: string;
+  order?: string;
 };
 
-export function UpStatusFilter({ q, group, status }: UpStatusFilterProps) {
+export function UpStatusFilter({ q, group, status, sort, order }: UpStatusFilterProps) {
   const router = useRouter();
   const value = status || "ALL";
 
@@ -23,6 +25,8 @@ export function UpStatusFilter({ q, group, status }: UpStatusFilterProps) {
     const next = new URLSearchParams();
     if (q) next.set("q", q);
     if (group && group !== "ALL") next.set("group", group);
+    if (sort) next.set("sort", sort);
+    if (order) next.set("order", order);
     if (nextStatus !== "ALL") next.set("status", nextStatus);
 
     const query = next.toString();

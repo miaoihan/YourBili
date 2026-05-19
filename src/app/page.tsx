@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { biliVideoUrl } from "@/lib/bilibili/utils";
 import { getDashboardData } from "@/lib/monitor/service";
 import { formatDateTime, formatNumber, statusLabel } from "@/lib/view-format";
 
@@ -93,8 +94,22 @@ export default async function DashboardPage() {
                 data.recentContents.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
-                      <div className="max-w-[420px] truncate font-medium">{item.title}</div>
-                      <div className="text-xs text-slate-500">{item.bvid}</div>
+                      <a
+                        href={biliVideoUrl(item.bvid)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block max-w-[420px] truncate font-medium hover:text-[var(--app-primary)]"
+                      >
+                        {item.title}
+                      </a>
+                      <a
+                        href={biliVideoUrl(item.bvid)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block text-xs text-slate-500 hover:text-slate-900"
+                      >
+                        {item.bvid}
+                      </a>
                     </TableCell>
                     <TableCell>{item.creator.name}</TableCell>
                     <TableCell>{formatNumber(item.viewCount)}</TableCell>

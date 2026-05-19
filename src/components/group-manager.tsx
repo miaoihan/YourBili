@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { FolderPlus, Pencil, Trash2 } from "lucide-react";
+import { FolderPlus, GripVertical, Pencil, Trash2 } from "lucide-react";
 import { DEFAULT_GROUP_NAME } from "@/lib/constants";
 import type { CreatorGroupSummary } from "@/lib/groups";
 import { Button } from "@/components/ui/button";
@@ -32,8 +32,16 @@ export function GroupManager({ groups }: { groups: CreatorGroupSummary[] }) {
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<GroupAction | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [optimisticOrder, setOptimisticOrder] = useState<string[] | null>(null);
+  const [draggingName, setDraggingName] = useState<string | null>(null);
+  const [dragOverName, setDragOverName] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const moveTargets = groups.filter((group) => group.name !== action?.name);
+  const groupMap = new Map(groups.map((group) => [group.name, group]));
+  const orderedGroups =
+    optimisticOrder?.length === groups.length && optimisticOrder.every((name) => groupMap.has(name))
+      ? optimisticOrder.map((name) => groupMap.get(name)!)
+      : groups;
+  const moveTargets = orderedGroups.filter((group) => group.name !== action?.name);
 
   async function request(init: RequestInit) {
     setError(null);
@@ -89,13 +97,41 @@ export function GroupManager({ groups }: { groups: CreatorGroupSummary[] }) {
     });
   }
 
+  function persistOrder(nextGroups: CreatorGroupSummary[]) {
+    const nextOrder = nextGroups.map((group) => group.name);
+    setOptimisticOrder(nextOrder);
+
+    startTransition(async () => {
+      const ok = await request({
+        method: "PATCH",
+        body: JSON.stringify({ names: nextOrder }),
+      });
+      if (!ok) setOptimisticOrder(null);
+    });
+  }
+
+  function onDropGroup(targetName: string) {
+    if (!draggingName || draggingName === targetName) return;
+    if (targetName === DEFAULT_GROUP_NAME || draggingName === DEFAULT_GROUP_NAME) return;
+    const fromIndex = orderedGroups.findIndex((group) => group.name === draggingName);
+    const toIndex = orderedGroups.findIndex((group) => group.name === targetName);
+    if (fromIndex < 0 || toIndex < 0) return;
+
+    const nextGroups = [...orderedGroups];
+    const [moved] = nextGroups.splice(fromIndex, 1);
+    nextGroups.splice(toIndex, 0, moved);
+    persistOrder(nextGroups);
+    setDraggingName(null);
+    setDragOverName(null);
+  }
+
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
           <Button variant="outline" className="h-9 rounded-md border-black/[0.08] bg-white shadow-none">
             <FolderPlus className="size-4" />
-            新建分组
+            分组管理
           </Button>
         </DialogTrigger>
         <DialogContent className="sm:max-w-2xl">
@@ -117,46 +153,91 @@ export function GroupManager({ groups }: { groups: CreatorGroupSummary[] }) {
           {error ? <div className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
 
           <div className="max-h-[420px] overflow-auto rounded-lg border border-black/[0.055] bg-white">
-            <div className="grid grid-cols-[1fr_90px_96px] border-b border-black/[0.045] bg-slate-50 px-4 py-3 text-sm font-medium text-slate-600 sm:grid-cols-[1fr_120px_120px]">
+            <div className="grid grid-cols-[28px_1fr_72px_96px] border-b border-black/[0.045] bg-slate-50 px-4 py-3 text-sm font-medium text-slate-600 sm:grid-cols-[32px_1fr_100px_120px]">
+              <div />
               <div>分组名称</div>
               <div>UP 数量</div>
               <div className="text-right">操作</div>
             </div>
-            {groups.map((group) => {
+            {orderedGroups.map((group) => {
               const isDefault = group.name === DEFAULT_GROUP_NAME;
+              const isDragging = draggingName === group.name;
               return (
-                <div key={group.name} className="grid min-h-14 grid-cols-[1fr_90px_96px] items-center border-b border-slate-100 px-4 py-2 last:border-b-0 sm:grid-cols-[1fr_120px_120px]">
+                <div
+                  key={group.name}
+                  className={[
+                    "grid min-h-14 grid-cols-[28px_1fr_72px_96px] items-center border-b border-slate-100 px-4 py-2 last:border-b-0 sm:grid-cols-[32px_1fr_100px_120px]",
+                    isDragging ? "bg-[var(--app-primary-soft)] opacity-70" : "bg-white",
+                    dragOverName === group.name && !isDragging ? "ring-2 ring-inset ring-[var(--app-primary-ring)]" : "",
+                  ].join(" ")}
+                  onDragOver={(event) => {
+                    if (isDefault) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    setDragOverName(group.name);
+                  }}
+                  onDrop={() => onDropGroup(group.name)}
+                  onDragLeave={() => setDragOverName((current) => (current === group.name ? null : current))}
+                >
+                  <div
+                    draggable={!isDefault}
+                    className={
+                      isDefault
+                        ? "text-slate-300"
+                        : "cursor-grab text-slate-400 opacity-0 transition-opacity group-hover/row:opacity-100 active:cursor-grabbing"
+                    }
+                    title={isDefault ? "默认分组固定在最前" : "拖拽排序"}
+                    onDragStart={(event) => {
+                      if (isDefault) {
+                        event.preventDefault();
+                        return;
+                      }
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", group.name);
+                      setDraggingName(group.name);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingName(null);
+                      setDragOverName(null);
+                    }}
+                  >
+                    {isDefault ? null : <GripVertical className="size-4" />}
+                  </div>
                   <div className="min-w-0">
                     <div className="truncate font-medium">{group.name}</div>
                     {isDefault ? <div className="mt-1 text-xs text-slate-500">默认兜底分组</div> : null}
                   </div>
                   <div className="text-sm text-slate-600">{group.count}</div>
                   <div className="flex justify-end gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title="重命名"
-                      disabled={isDefault || isPending}
-                      onClick={() => {
-                        setError(null);
-                        setAction({ type: "rename", name: group.name });
-                      }}
-                    >
-                      <Pencil className="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title="删除"
-                      className="text-rose-600 hover:text-rose-700"
-                      disabled={isDefault || isPending}
-                      onClick={() => {
-                        setError(null);
-                        setAction({ type: "delete", name: group.name });
-                      }}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
+                    {isDefault ? null : (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="重命名"
+                          disabled={isPending}
+                          onClick={() => {
+                            setError(null);
+                            setAction({ type: "rename", name: group.name });
+                          }}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="删除"
+                          className="text-rose-600 hover:text-rose-700"
+                          disabled={isPending}
+                          onClick={() => {
+                            setError(null);
+                            setAction({ type: "delete", name: group.name });
+                          }}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               );

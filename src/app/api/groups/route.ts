@@ -4,6 +4,7 @@ import {
   createCreatorGroup,
   deleteCreatorGroup,
   listCreatorGroups,
+  reorderCreatorGroups,
   renameCreatorGroup,
 } from "@/lib/groups";
 
@@ -15,6 +16,10 @@ const createGroupSchema = z.object({
 const renameGroupSchema = z.object({
   name: z.string().min(1),
   nextName: z.string().min(1),
+});
+
+const reorderGroupSchema = z.object({
+  names: z.array(z.string().min(1)).min(1),
 });
 
 const deleteGroupSchema = z.object({
@@ -39,7 +44,14 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const body = renameGroupSchema.parse(await request.json());
+    const json = await request.json();
+    if (Array.isArray(json.names)) {
+      const body = reorderGroupSchema.parse(json);
+      const result = await reorderCreatorGroups(body);
+      return jsonOk(result);
+    }
+
+    const body = renameGroupSchema.parse(json);
     const group = await renameCreatorGroup(body);
     return jsonOk(group);
   } catch (error) {

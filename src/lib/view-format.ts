@@ -5,6 +5,14 @@ export function formatNumber(value: number | null | undefined): string {
   return new Intl.NumberFormat("zh-CN").format(number);
 }
 
+export function formatSignedNumber(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "-";
+  if (value === 0) return "0";
+
+  const prefix = value > 0 ? "+" : "-";
+  return `${prefix}${formatNumber(Math.abs(value))}`;
+}
+
 export function formatDateTime(value: Date | string | null | undefined): string {
   if (!value) return "-";
   const date = value instanceof Date ? value : new Date(value);

@@ -3,6 +3,7 @@ import { CREATOR_STATUS, DEFAULT_GROUP_NAME, RUN_STATUS, TASK_STATUS, TASK_TARGE
 import { fetchCreatorProfile, fetchCreatorVideos } from "@/lib/bilibili/client";
 import { parseUpInput } from "@/lib/bilibili/utils";
 import { ensureSettings, prisma } from "@/lib/db";
+import { ensureCreatorGroup } from "@/lib/groups";
 import {
   calculateFailureBackoffMinutes,
   calculateNextRunAt,
@@ -39,11 +40,7 @@ export async function createOrUpdateCreatorFromInput(input: {
   const groupName = input.groupName?.trim() || DEFAULT_GROUP_NAME;
   const now = new Date();
 
-  await prisma.creatorGroup.upsert({
-    where: { name: groupName },
-    create: { name: groupName },
-    update: {},
-  });
+  await ensureCreatorGroup(groupName);
 
   const creator = await prisma.upCreator.upsert({
     where: { mid },

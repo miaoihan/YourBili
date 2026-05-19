@@ -22,14 +22,81 @@ function statusClass(status: string, isRunning: boolean) {
   return "border-slate-100 bg-slate-100 text-slate-600";
 }
 
+function runStatusClass(status: string) {
+  if (status === "RUNNING") return "bg-blue-50 text-blue-700 border-blue-200";
+  if (status === "SUCCESS") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (status === "PARTIAL") return "bg-amber-50 text-amber-700 border-amber-200";
+  if (status === "FAILED") return "bg-rose-50 text-rose-700 border-rose-200";
+  return "border-slate-100 bg-slate-100 text-slate-600";
+}
+
+function formatDuration(startedAt: Date, finishedAt: Date | null) {
+  const end = finishedAt ?? new Date();
+  const seconds = Math.max(0, Math.round((end.getTime() - startedAt.getTime()) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  const restSeconds = seconds % 60;
+  if (minutes < 60) return restSeconds ? `${minutes}m ${restSeconds}s` : `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const restMinutes = minutes % 60;
+  return restMinutes ? `${hours}h ${restMinutes}m` : `${hours}h`;
+}
+
+function summarizeDetails(details: string | null) {
+  if (!details) return null;
+
+  try {
+    const parsed = JSON.parse(details) as unknown;
+    if (!Array.isArray(parsed)) return details;
+
+    const items = parsed
+      .map((item) => {
+        if (!item || typeof item !== "object") return null;
+        const record = item as { name?: unknown; mid?: unknown; status?: unknown; message?: unknown };
+        return {
+          name: typeof record.name === "string" ? record.name : typeof record.mid === "string" ? record.mid : "未知 UP",
+          status: typeof record.status === "string" ? record.status : "unknown",
+          message: typeof record.message === "string" ? record.message : null,
+        };
+      })
+      .filter((item): item is { name: string; status: string; message: string | null } => Boolean(item));
+
+    const failed = items.filter((item) => item.status === "failed");
+    if (failed.length) {
+      return failed
+        .slice(0, 3)
+        .map((item) => `${item.name}${item.message ? `：${item.message}` : ""}`)
+        .join("；");
+    }
+
+    const success = items.filter((item) => item.status === "success");
+    if (success.length) {
+      const names = success
+        .slice(0, 3)
+        .map((item) => item.name)
+        .join("、");
+      return `成功：${names}${success.length > 3 ? ` 等 ${success.length} 个` : ""}`;
+    }
+
+    return details;
+  } catch {
+    return details;
+  }
+}
+
 export default async function TasksPage() {
-  const [tasks, creators, groups, settings] = await Promise.all([
+  const [tasks, runLogs, creators, groups, settings] = await Promise.all([
     prisma.monitorTask.findMany({
       include: {
         targets: { include: { creator: true } },
         runs: { orderBy: { startedAt: "desc" }, take: 2 },
       },
       orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
+    }),
+    prisma.taskRunLog.findMany({
+      include: { task: true },
+      orderBy: { startedAt: "desc" },
+      take: 80,
     }),
     prisma.upCreator.findMany({
       where: { status: "MONITORING" },
@@ -100,6 +167,83 @@ export default async function TasksPage() {
                   </TableCell>
                 </TableRow>
               ))
+            )}
+          </TableBody>
+        </Table>
+      </section>
+
+      <section className="rounded-lg border border-black/[0.055] bg-white shadow-none">
+        <div className="flex items-center justify-between border-b border-black/[0.045] px-5 py-4">
+          <div>
+            <h2 className="font-semibold">执行记录</h2>
+            <p className="text-sm text-slate-500">保留最近 80 次任务运行，用于查看抓取结果和失败原因。</p>
+          </div>
+        </div>
+        <Table className="min-w-[1080px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>任务</TableHead>
+              <TableHead>状态</TableHead>
+              <TableHead>开始时间</TableHead>
+              <TableHead>结束时间</TableHead>
+              <TableHead>耗时</TableHead>
+              <TableHead>成功/失败</TableHead>
+              <TableHead>内容数</TableHead>
+              <TableHead>错误信息</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {runLogs.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8} className="h-32 text-center text-slate-500">
+                  暂无执行记录。手动执行任务或等待调度器轮询后会写入记录。
+                </TableCell>
+              </TableRow>
+            ) : (
+              runLogs.map((run) => {
+                const detailSummary = summarizeDetails(run.details);
+
+                return (
+                  <TableRow key={run.id}>
+                    <TableCell>
+                      <div className="font-medium">{run.task?.name || "已删除任务"}</div>
+                      {run.errorCode ? (
+                        <div className="mt-1 text-xs text-slate-500">错误码：{run.errorCode}</div>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={runStatusClass(run.status)}>
+                        {statusLabel(run.status)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{formatDateTime(run.startedAt)}</TableCell>
+                    <TableCell>{formatDateTime(run.finishedAt)}</TableCell>
+                    <TableCell>{formatDuration(run.startedAt, run.finishedAt)}</TableCell>
+                    <TableCell>
+                      <span className="text-emerald-700">{run.successCount}</span>
+                      <span className="mx-1 text-slate-300">/</span>
+                      <span className={run.failureCount > 0 ? "text-rose-600" : "text-slate-600"}>
+                        {run.failureCount}
+                      </span>
+                    </TableCell>
+                    <TableCell>{run.itemCount}</TableCell>
+                    <TableCell>
+                      {run.errorMessage ? (
+                        <div className="max-w-[360px] truncate text-sm text-rose-600" title={run.errorMessage}>
+                          {run.errorMessage}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                      {detailSummary ? (
+                        <div className="mt-1 max-w-[360px] truncate text-xs text-slate-500" title={detailSummary}>
+                          {detailSummary}
+                        </div>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>

@@ -29,6 +29,10 @@ export function normalizeBiliUrl(url?: string | null): string | null {
   return `https:${url.startsWith("/") ? "" : "//"}${url}`;
 }
 
+export function biliVideoUrl(bvid: string) {
+  return `https://www.bilibili.com/video/${encodeURIComponent(bvid)}`;
+}
+
 export function parseBiliNumber(value: unknown): number {
   if (typeof value === "number" && Number.isFinite(value)) return Math.round(value);
   if (typeof value !== "string") return 0;

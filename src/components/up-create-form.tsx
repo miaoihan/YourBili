@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GroupComboboxInput } from "@/components/group-combobox-input";
 import {
   Dialog,
   DialogContent,
@@ -65,12 +66,7 @@ export function UpCreateForm({ groups = [] }: { groups?: string[] }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="groupName">分组</Label>
-            <Input id="groupName" name="groupName" placeholder="未分组" list="up-group-options" />
-            <datalist id="up-group-options">
-              {groups.map((group) => (
-                <option key={group} value={group} />
-              ))}
-            </datalist>
+            <GroupComboboxInput id="groupName" name="groupName" groups={groups} />
           </div>
           {error ? <div className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div> : null}
           <Button type="submit" disabled={isPending} className="w-full bg-[var(--app-primary)] hover:bg-[var(--app-primary-hover)]">

@@ -38,8 +38,11 @@ model UpCreator {
 model CreatorGroup {
   name        String   @id
   description String?
+  sortOrder   Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  @@index([sortOrder])
 }
 
 model ContentItem {

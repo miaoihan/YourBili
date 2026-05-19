@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3,
+  ClipboardList,
+  Database,
   Clock3,
   Home,
   Settings,
@@ -17,8 +18,9 @@ import { SchedulerBoot } from "@/components/scheduler-boot";
 const navItems = [
   { href: "/", label: "看板", icon: Home },
   { href: "/ups", label: "UP 主管理", icon: UserRound },
-  { href: "/contents", label: "内容时间线", icon: Clock3 },
-  { href: "/tasks", label: "数据分析", icon: BarChart3 },
+  { href: "/contents", label: "内容监控库", icon: Database },
+  { href: "/timeline", label: "内容时间线", icon: Clock3 },
+  { href: "/tasks", label: "监控任务", icon: ClipboardList },
   { href: "/settings", label: "设置", icon: Settings },
 ];
 
