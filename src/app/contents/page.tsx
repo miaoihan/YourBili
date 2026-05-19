@@ -25,7 +25,14 @@ import {
   type SortOrder,
 } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
-import { formatDate, formatDateTime, formatNumber, formatSignedNumber } from "@/lib/view-format";
+import {
+  formatDate,
+  formatDateTime,
+  formatFullDateTime,
+  formatNumber,
+  formatReadablePublishTime,
+  formatSignedNumber,
+} from "@/lib/view-format";
 
 type PageProps = {
   searchParams: Promise<Record<string, string | undefined>>;
@@ -575,7 +582,20 @@ export default async function ContentsPage({ searchParams }: PageProps) {
                         </NumberValue>
                       </div>
                     </TableCell>
-                    <TableCell>{formatDate(item.publishedAt)}</TableCell>
+                    <TableCell>
+                      <time
+                        dateTime={item.publishedAt?.toISOString()}
+                        title={formatFullDateTime(item.publishedAt)}
+                        className="block"
+                      >
+                        <span className="block text-sm font-medium text-slate-900">
+                          {formatReadablePublishTime(item.publishedAt, now)}
+                        </span>
+                        <span className="mt-1 block text-xs text-slate-400">
+                          {formatDate(item.publishedAt)}
+                        </span>
+                      </time>
+                    </TableCell>
                     <TableCell>{formatDateTime(item.lastFetchedAt)}</TableCell>
                   </TableRow>
                 );

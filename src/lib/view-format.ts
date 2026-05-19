@@ -25,10 +25,59 @@ export function formatDateTime(value: Date | string | null | undefined): string 
   }).format(date);
 }
 
+export function formatFullDateTime(value: Date | string | null | undefined): string {
+  if (!value) return "-";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export function formatDate(value: Date | string | null | undefined): string {
   if (!value) return "-";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+export function formatReadablePublishTime(
+  value: Date | string | null | undefined,
+  now: Date = new Date(),
+): string {
+  if (!value) return "-";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime()) || Number.isNaN(now.getTime())) return "-";
+
+  const timeText = new Intl.DateTimeFormat("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const publishDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const dayDiff = Math.floor((today.getTime() - publishDay.getTime()) / (24 * 60 * 60 * 1000));
+
+  if (dayDiff === 0) return `今天 ${timeText}`;
+  if (dayDiff === 1) return `昨天 ${timeText}`;
+  if (dayDiff > 1 && dayDiff < 7) return `${dayDiff}天前 ${timeText}`;
+
+  if (date.getFullYear() === now.getFullYear()) {
+    return new Intl.DateTimeFormat("zh-CN", {
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
+  }
+
   return new Intl.DateTimeFormat("zh-CN", {
     year: "numeric",
     month: "2-digit",
