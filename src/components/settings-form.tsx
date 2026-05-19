@@ -45,7 +45,7 @@ export function SettingsForm({ settings }: { settings: AppSetting }) {
 
   return (
     <form className="space-y-6" onSubmit={onSubmit}>
-      <div className="flex items-center justify-between rounded-md border border-slate-200 px-4 py-3">
+      <div className="flex items-center justify-between rounded-md px-4 py-3 ring-1 ring-black/[0.045]">
         <div>
           <Label htmlFor="schedulerEnabled" className="text-sm font-medium">
             启用本地调度器

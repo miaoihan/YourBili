@@ -128,7 +128,7 @@ export function TaskCreateForm({
             </div>
           ) : null}
           {targetMode === "SELECTED" ? (
-            <div className="max-h-52 space-y-2 overflow-auto rounded-md border border-slate-200 p-3">
+            <div className="max-h-52 space-y-2 overflow-auto rounded-md p-3 ring-1 ring-black/[0.045]">
               {creators.length === 0 ? (
                 <div className="text-sm text-slate-500">还没有可选 UP 主</div>
               ) : (

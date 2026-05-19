@@ -9,12 +9,12 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-md border border-slate-200 bg-white p-6">
+      <section className="rounded-lg bg-white p-6 shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
         <h1 className="text-2xl font-semibold">设置</h1>
         <p className="mt-1 text-sm text-slate-500">配置本地调度器和低频抓取参数</p>
       </section>
 
-      <section className="rounded-md border border-slate-200 bg-white p-6">
+      <section className="rounded-lg bg-white p-6 shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
         <SettingsForm settings={settings} />
       </section>
 

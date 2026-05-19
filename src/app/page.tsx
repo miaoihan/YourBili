@@ -28,7 +28,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-md border border-slate-200 bg-white p-6">
+      <section className="rounded-lg bg-white p-6 shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-normal">数据看板</h1>
@@ -49,7 +49,7 @@ export default async function DashboardPage() {
         {statCards.map((item) => {
           const Icon = item.icon;
           return (
-            <Card key={item.key} className="rounded-md border-slate-200 shadow-none">
+            <Card key={item.key} className="rounded-lg">
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardTitle className="text-sm font-medium text-slate-500">{item.label}</CardTitle>
                 <Icon className="size-4 text-[#ff0b72]" />
@@ -63,8 +63,8 @@ export default async function DashboardPage() {
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-        <div className="rounded-md border border-slate-200 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div className="rounded-lg bg-white shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
+          <div className="flex items-center justify-between border-b border-black/[0.045] px-5 py-4">
             <div>
               <h2 className="font-semibold">最新内容</h2>
               <p className="text-sm text-slate-500">按发布时间和入库时间排序</p>
@@ -106,8 +106,8 @@ export default async function DashboardPage() {
           </Table>
         </div>
 
-        <div className="rounded-md border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 px-5 py-4">
+        <div className="rounded-lg bg-white shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
+          <div className="border-b border-black/[0.045] px-5 py-4">
             <h2 className="font-semibold">最近任务运行</h2>
             <p className="text-sm text-slate-500">失败会保留错误原因并自动退避</p>
           </div>
@@ -140,7 +140,7 @@ export default async function DashboardPage() {
       </section>
 
       {data.failedTasks.length ? (
-        <section className="rounded-md border border-rose-200 bg-rose-50 px-5 py-4">
+        <section className="rounded-lg bg-rose-50 px-5 py-4 shadow-[0_12px_30px_rgba(225,29,72,0.08),0_2px_8px_rgba(225,29,72,0.04)]">
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 size-5 text-rose-600" />
             <div>

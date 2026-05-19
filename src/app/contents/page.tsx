@@ -67,13 +67,13 @@ export default async function ContentsPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-md border border-slate-200 bg-white p-6">
+      <section className="rounded-lg bg-white p-6 shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
         <h1 className="text-2xl font-semibold">内容监控库</h1>
         <p className="mt-1 text-sm text-slate-500">聚合已监控 UP 的公开视频内容和基础互动指标</p>
       </section>
 
-      <section className="rounded-md border border-slate-200 bg-white">
-        <form className="grid gap-3 border-b border-slate-200 p-4 lg:grid-cols-[1fr_180px_180px_150px_150px_auto]">
+      <section className="rounded-lg bg-white shadow-[0_12px_30px_rgba(15,23,42,0.055),0_2px_8px_rgba(15,23,42,0.035)]">
+        <form className="grid gap-3 border-b border-black/[0.045] p-4 lg:grid-cols-[1fr_180px_180px_150px_150px_auto]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <Input name="q" defaultValue={q} placeholder="搜索标题或 BV 号" className="pl-9" />

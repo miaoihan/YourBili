@@ -32,7 +32,7 @@ export const dynamic = "force-dynamic";
 function statusClass(status: string) {
   if (status === "MONITORING") return "bg-emerald-50 text-emerald-700 border-emerald-200";
   if (status === "ERROR") return "bg-rose-50 text-rose-700 border-rose-200";
-  return "bg-slate-100 text-slate-600 border-slate-200";
+  return "border-slate-100 bg-slate-100 text-slate-600";
 }
 
 export default async function UpsPage({ searchParams }: PageProps) {
@@ -67,25 +67,25 @@ export default async function UpsPage({ searchParams }: PageProps) {
   ]);
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-md border border-slate-200 bg-white p-6">
+    <div className="space-y-8">
+      <section>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold">UP 主管理</h1>
+            <h1 className="text-2xl font-semibold tracking-normal">UP 主管理</h1>
             <p className="mt-1 text-sm text-slate-500">管理和监控关注的 B 站 UP 主</p>
           </div>
           <UpCreateForm />
         </div>
       </section>
 
-      <section className="rounded-md border border-slate-200 bg-white">
-        <form className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center">
+      <section>
+        <form className="mb-7 flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-            <Input name="q" defaultValue={q} placeholder="搜索 UP 主名称或 UID" className="pl-9" />
+            <Input name="q" defaultValue={q} placeholder="搜索 UP 主名称或 UID" className="h-11 rounded-md border-black/[0.06] bg-white pl-9 shadow-none" />
           </div>
           <Select name="group" defaultValue={group || "ALL"}>
-            <SelectTrigger className="lg:w-44">
+            <SelectTrigger className="h-11 rounded-md border-black/[0.06] bg-white shadow-none lg:w-44">
               <SelectValue placeholder="全部分组" />
             </SelectTrigger>
             <SelectContent>
@@ -98,7 +98,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
             </SelectContent>
           </Select>
           <Select name="status" defaultValue={status || "ALL"}>
-            <SelectTrigger className="lg:w-36">
+            <SelectTrigger className="h-11 rounded-md border-black/[0.06] bg-white shadow-none lg:w-36">
               <SelectValue placeholder="全部状态" />
             </SelectTrigger>
             <SelectContent>
@@ -108,22 +108,23 @@ export default async function UpsPage({ searchParams }: PageProps) {
               <SelectItem value="ERROR">异常</SelectItem>
             </SelectContent>
           </Select>
-          <Button type="submit" variant="outline">
+          <Button type="submit" variant="outline" className="h-11 rounded-md border-black/[0.06] bg-white shadow-none">
             <SlidersHorizontal className="size-4" />
             筛选
           </Button>
         </form>
 
-        <Table>
+        <div className="overflow-x-auto">
+        <Table className="min-w-[960px]">
           <TableHeader>
-            <TableRow>
-              <TableHead>UP 主</TableHead>
+            <TableRow className="border-b border-black/[0.045] hover:bg-transparent">
+              <TableHead className="h-12 pl-0 text-slate-700">UP 主</TableHead>
               <TableHead>分组</TableHead>
               <TableHead>粉丝数</TableHead>
               <TableHead>内容数</TableHead>
               <TableHead>最近更新</TableHead>
               <TableHead>状态</TableHead>
-              <TableHead className="text-right">操作</TableHead>
+              <TableHead className="pr-0 text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -135,8 +136,8 @@ export default async function UpsPage({ searchParams }: PageProps) {
               </TableRow>
             ) : (
               creators.map((creator) => (
-                <TableRow key={creator.id}>
-                  <TableCell>
+                <TableRow key={creator.id} className="h-[72px] border-b border-slate-100 hover:bg-slate-50/70">
+                  <TableCell className="pl-0">
                     <div className="flex items-center gap-3">
                       {creator.avatarUrl ? (
                         <Image
@@ -173,7 +174,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
                       <div className="mt-1 max-w-56 truncate text-xs text-rose-600">{creator.lastError}</div>
                     ) : null}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="pr-0 text-right">
                     <UpRowActions id={creator.id} status={creator.status} />
                   </TableCell>
                 </TableRow>
@@ -181,6 +182,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
             )}
           </TableBody>
         </Table>
+        </div>
       </section>
     </div>
   );
