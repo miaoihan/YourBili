@@ -86,4 +86,7 @@ src/
 ---
 
 ## 📜 许可证
-本项目仅供学习与个人研究使用，请遵守 Bilibili 相关服务条款。
+
+本项目采用 [Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](LICENSE) 许可协议。
+
+**严禁将本项目用于任何商业目的。** 本项目仅供学习与个人研究使用，请务必遵守 Bilibili 相关服务条款。
