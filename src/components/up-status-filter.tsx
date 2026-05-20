@@ -17,9 +17,15 @@ type UpStatusFilterProps = {
   sort?: string;
   order?: string;
   pageSize?: number;
+  counts?: {
+    all: number;
+    monitoring: number;
+    paused: number;
+    error: number;
+  };
 };
 
-export function UpStatusFilter({ q, group, status, sort, order, pageSize }: UpStatusFilterProps) {
+export function UpStatusFilter({ q, group, status, sort, order, pageSize, counts }: UpStatusFilterProps) {
   const router = useRouter();
   const value = status || "ALL";
 
@@ -45,9 +51,9 @@ export function UpStatusFilter({ q, group, status, sort, order, pageSize }: UpSt
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="ALL">全部状态</SelectItem>
-          <SelectItem value="MONITORING">监控中</SelectItem>
-          <SelectItem value="PAUSED">已暂停</SelectItem>
-          <SelectItem value="ERROR">异常</SelectItem>
+          <SelectItem value="MONITORING">监控中{counts ? ` ${counts.monitoring}` : ""}</SelectItem>
+          <SelectItem value="PAUSED">已暂停{counts ? ` ${counts.paused}` : ""}</SelectItem>
+          <SelectItem value="ERROR">异常{counts ? ` ${counts.error}` : ""}</SelectItem>
         </SelectContent>
       </Select>
     </>

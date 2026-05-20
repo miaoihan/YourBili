@@ -285,7 +285,10 @@ export async function updateMonitorTask(id: string, input: Partial<CreateTaskInp
 async function resolveTaskCreators(task: MonitorTask) {
   if (task.targetMode === TASK_TARGET_MODE.GROUP) {
     return prisma.upCreator.findMany({
-      where: { groupName: task.groupName || DEFAULT_GROUP_NAME, status: CREATOR_STATUS.MONITORING },
+      where: {
+        groupName: task.groupName || DEFAULT_GROUP_NAME,
+        status: { not: CREATOR_STATUS.PAUSED },
+      },
       orderBy: { updatedAt: "desc" },
     });
   }
@@ -297,11 +300,11 @@ async function resolveTaskCreators(task: MonitorTask) {
     });
     return targets
       .map((target) => target.creator)
-      .filter((creator) => creator.status === CREATOR_STATUS.MONITORING);
+      .filter((creator) => creator.status !== CREATOR_STATUS.PAUSED);
   }
 
   return prisma.upCreator.findMany({
-    where: { status: CREATOR_STATUS.MONITORING },
+    where: { status: { not: CREATOR_STATUS.PAUSED } },
     orderBy: { updatedAt: "desc" },
   });
 }

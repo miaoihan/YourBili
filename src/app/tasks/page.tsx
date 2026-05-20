@@ -1,6 +1,10 @@
 import { Badge } from "@/components/ui/badge";
 import { TablePagination } from "@/components/table-pagination";
 import {
+  TaskRunDetailsDialog,
+  type TaskRunDetailItem,
+} from "@/components/task-run-details-dialog";
+import {
   Table,
   TableBody,
   TableCell,
@@ -48,25 +52,35 @@ function formatDuration(startedAt: Date, finishedAt: Date | null) {
   return restMinutes ? `${hours}h ${restMinutes}m` : `${hours}h`;
 }
 
-function summarizeDetails(details: string | null) {
-  if (!details) return null;
+function parseRunDetails(details: string | null): TaskRunDetailItem[] {
+  if (!details) return [];
 
   try {
     const parsed = JSON.parse(details) as unknown;
-    if (!Array.isArray(parsed)) return details;
+    if (!Array.isArray(parsed)) return [];
 
-    const items = parsed
+    return parsed
       .map((item) => {
         if (!item || typeof item !== "object") return null;
         const record = item as { name?: unknown; mid?: unknown; status?: unknown; message?: unknown };
         return {
           name: typeof record.name === "string" ? record.name : typeof record.mid === "string" ? record.mid : "未知 UP",
+          mid: typeof record.mid === "string" ? record.mid : null,
           status: typeof record.status === "string" ? record.status : "unknown",
           message: typeof record.message === "string" ? record.message : null,
         };
       })
-      .filter((item): item is { name: string; status: string; message: string | null } => Boolean(item));
+      .filter((item): item is TaskRunDetailItem => Boolean(item));
+  } catch {
+    return [];
+  }
+}
 
+function summarizeDetails(details: string | null) {
+  if (!details) return null;
+
+  const items = parseRunDetails(details);
+  if (items.length) {
     const failed = items.filter((item) => item.status === "failed");
     if (failed.length) {
       return failed
@@ -84,10 +98,10 @@ function summarizeDetails(details: string | null) {
       return `成功：${names}${success.length > 3 ? ` 等 ${success.length} 个` : ""}`;
     }
 
-    return details;
-  } catch {
-    return details;
+    return `本次执行对象 ${items.length} 个`;
   }
+
+  return details;
 }
 
 export default async function TasksPage({ searchParams }: PageProps) {
@@ -121,7 +135,7 @@ export default async function TasksPage({ searchParams }: PageProps) {
       take: taskPageSize,
     }),
     prisma.taskRunLog.findMany({
-      include: { task: true },
+      include: { task: { include: { targets: true } } },
       orderBy: { startedAt: "desc" },
       skip: pageOffset(runPage, runPageSize),
       take: runPageSize,
@@ -229,19 +243,26 @@ export default async function TasksPage({ searchParams }: PageProps) {
               </TableRow>
             ) : (
               runLogs.map((run) => {
+                const details = parseRunDetails(run.details);
                 const detailSummary = summarizeDetails(run.details);
+                const runTaskName = run.task?.name || "已删除任务";
+                const runTargetLabel = run.task
+                  ? targetModeLabel(run.task.targetMode, run.task.groupName, run.task.targets.length)
+                  : "任务已删除，无法读取当前范围";
+                const runStatusLabelText = statusLabel(run.status);
 
                 return (
                   <TableRow key={run.id}>
                     <TableCell>
-                      <div className="font-medium">{run.task?.name || "已删除任务"}</div>
+                      <div className="font-medium">{runTaskName}</div>
+                      <div className="mt-1 text-xs text-slate-500">{runTargetLabel}</div>
                       {run.errorCode ? (
                         <div className="mt-1 text-xs text-slate-500">错误码：{run.errorCode}</div>
                       ) : null}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className={runStatusClass(run.status)}>
-                        {statusLabel(run.status)}
+                        {runStatusLabelText}
                       </Badge>
                     </TableCell>
                     <TableCell>{formatDateTime(run.startedAt)}</TableCell>
@@ -256,18 +277,34 @@ export default async function TasksPage({ searchParams }: PageProps) {
                     </TableCell>
                     <TableCell>{run.itemCount}</TableCell>
                     <TableCell>
-                      {run.errorMessage ? (
-                        <div className="max-w-[360px] truncate text-sm text-rose-600" title={run.errorMessage}>
-                          {run.errorMessage}
+                      <div className="flex max-w-[420px] items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          {run.errorMessage ? (
+                            <div className="truncate text-sm text-rose-600" title={run.errorMessage}>
+                              {run.errorMessage}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                          {detailSummary ? (
+                            <div className="truncate text-xs text-slate-500" title={detailSummary}>
+                              {detailSummary}
+                            </div>
+                          ) : null}
                         </div>
-                      ) : (
-                        <span className="text-slate-400">-</span>
-                      )}
-                      {detailSummary ? (
-                        <div className="mt-1 max-w-[360px] truncate text-xs text-slate-500" title={detailSummary}>
-                          {detailSummary}
-                        </div>
-                      ) : null}
+                        <TaskRunDetailsDialog
+                          taskName={runTaskName}
+                          targetLabel={runTargetLabel}
+                          statusLabel={runStatusLabelText}
+                          successCount={run.successCount}
+                          failureCount={run.failureCount}
+                          itemCount={run.itemCount}
+                          errorCode={run.errorCode}
+                          errorMessage={run.errorMessage}
+                          details={details}
+                          rawDetails={run.details}
+                        />
+                      </div>
                     </TableCell>
                   </TableRow>
                 );

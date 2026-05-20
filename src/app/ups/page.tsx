@@ -150,6 +150,12 @@ function statusClass(status: string) {
   return "border-slate-100 bg-slate-100 text-slate-600";
 }
 
+function statusDotClass(status: string) {
+  if (status === "MONITORING") return "bg-emerald-500";
+  if (status === "ERROR") return "bg-rose-500";
+  return "bg-slate-400";
+}
+
 function latestSnapshotAtOrBefore(
   snapshots: CreatorSnapshot[],
   creatorId: string,
@@ -278,27 +284,43 @@ export default async function UpsPage({ searchParams }: PageProps) {
   const oneDayAgo = new Date(now.getTime() - DAY_MS);
   const sevenDaysAgo = new Date(now.getTime() - 7 * DAY_MS);
 
-  const [creators, groups, totalCount] = await Promise.all([
+  const creatorWhere = {
+    ...(q
+      ? {
+          OR: [
+            { name: { contains: q } },
+            { mid: { contains: q } },
+            { description: { contains: q } },
+          ],
+        }
+      : {}),
+    ...(group && group !== "ALL" ? { groupName: group } : {}),
+  };
+  const filteredCreatorWhere = {
+    ...creatorWhere,
+    ...(status && status !== "ALL" ? { status } : {}),
+  };
+
+  const [creators, groups, totalCount, statusCountGroups] = await Promise.all([
     prisma.upCreator.findMany({
-      where: {
-        ...(q
-          ? {
-              OR: [
-                { name: { contains: q } },
-                { mid: { contains: q } },
-                { description: { contains: q } },
-              ],
-            }
-          : {}),
-        ...(group && group !== "ALL" ? { groupName: group } : {}),
-        ...(status && status !== "ALL" ? { status } : {}),
-      },
+      where: filteredCreatorWhere,
       include: { _count: { select: { contents: true } } },
       orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
     }),
     listCreatorGroups(),
     prisma.upCreator.count(),
+    prisma.upCreator.groupBy({
+      by: ["status"],
+      where: creatorWhere,
+      _count: { _all: true },
+    }),
   ]);
+  const statusCounts = {
+    all: statusCountGroups.reduce((total, item) => total + item._count._all, 0),
+    monitoring: statusCountGroups.find((item) => item.status === "MONITORING")?._count._all ?? 0,
+    paused: statusCountGroups.find((item) => item.status === "PAUSED")?._count._all ?? 0,
+    error: statusCountGroups.find((item) => item.status === "ERROR")?._count._all ?? 0,
+  };
   const creatorIds = creators.map((creator) => creator.id);
   const [snapshots, contentItems, contentViewSnapshots, recentPosts1h, recentPosts24h, recentPosts7d] = creatorIds.length
     ? await Promise.all([
@@ -589,6 +611,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
               sort={sort ?? undefined}
               order={sort ? order : undefined}
               pageSize={pageSize}
+              counts={statusCounts}
             />
           </div>
         </form>
@@ -741,7 +764,10 @@ export default async function UpsPage({ searchParams }: PageProps) {
                 return (
                   <TableRow key={creator.id}>
                     <TableCell
-                      className="sticky left-0 z-10 bg-white shadow-[1px_0_0_rgba(15,23,42,0.06)] group-hover/row:bg-slate-50"
+                      className={cn(
+                        "sticky left-0 z-10 shadow-[1px_0_0_rgba(15,23,42,0.06)]",
+                        "bg-white group-hover/row:bg-slate-50",
+                      )}
                       style={nameColumnStyle}
                     >
                       <div className="flex items-center gap-3">
@@ -759,7 +785,13 @@ export default async function UpsPage({ searchParams }: PageProps) {
                           </div>
                         )}
                         <div className="min-w-0">
-                          <div className="truncate font-medium">{creator.name}</div>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className={cn("size-2 shrink-0 rounded-full", statusDotClass(creator.status))}
+                              title={statusLabel(creator.status)}
+                            />
+                            <div className="truncate font-medium">{creator.name}</div>
+                          </div>
                           <div className="mt-1">
                             <Badge variant="outline" className="bg-sky-50 text-sky-700">
                               {creator.groupName}
@@ -826,7 +858,10 @@ export default async function UpsPage({ searchParams }: PageProps) {
                       ) : null}
                     </TableCell>
                     <TableCell
-                      className="sticky right-0 z-10 bg-white text-center shadow-[-1px_0_0_rgba(15,23,42,0.06)] group-hover/row:bg-slate-50"
+                      className={cn(
+                        "sticky right-0 z-10 text-center shadow-[-1px_0_0_rgba(15,23,42,0.06)]",
+                        "bg-white group-hover/row:bg-slate-50",
+                      )}
                       style={actionsColumnStyle}
                     >
                       <UpRowActions

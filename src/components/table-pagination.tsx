@@ -71,7 +71,7 @@ export function TablePagination({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.045] px-4 py-3 text-sm text-slate-500">
       <div>
-        显示 {start}-{end} / {total}
+        显示 {start}-{end} / 共 {total} 条
       </div>
       <div className="flex items-center gap-2">
         <span>每页</span>
