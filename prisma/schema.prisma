@@ -80,7 +80,7 @@ model MonitorTask {
   name            String
   targetMode      String    @default("ALL_ACTIVE")
   groupName       String?
-  intervalMinutes Int       @default(120)
+  intervalMinutes Int       @default(30)
   status          String    @default("ACTIVE")
   nextRunAt       DateTime?
   lastRunAt       DateTime?
@@ -157,7 +157,7 @@ model TaskRunLog {
 model AppSetting {
   id                     String   @id @default("singleton")
   schedulerEnabled       Boolean  @default(true)
-  defaultIntervalMinutes Int      @default(120)
+  defaultIntervalMinutes Int      @default(30)
   maxVideosPerUp         Int      @default(30)
   requestDelayMinMs      Int      @default(2000)
   requestDelayMaxMs      Int      @default(5000)

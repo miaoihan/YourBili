@@ -26,7 +26,8 @@ export function GroupComboboxInput({
     return Array.from(new Set(["未分组", ...groups].filter(Boolean)));
   }, [groups]);
   const keyword = value.trim().toLowerCase();
-  const filteredOptions = keyword
+  const hasExactMatch = options.some((option) => option === value);
+  const filteredOptions = keyword && !hasExactMatch
     ? options.filter((option) => option.toLowerCase().includes(keyword))
     : options;
   const visibleOptions = filteredOptions.length > 0 ? filteredOptions : options;

@@ -3,6 +3,7 @@ import { AlertTriangle, Clock3, Database, PlayCircle, UserRound } from "lucide-r
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TableEmptyState } from "@/components/table-empty-state";
 import { TablePagination } from "@/components/table-pagination";
 import {
   Table,
@@ -98,9 +99,9 @@ export default async function DashboardPage({ searchParams }: PageProps) {
             <TableBody>
               {data.recentContents.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-28 text-center text-slate-500">
+                  <TableEmptyState colSpan={4}>
                     还没有内容数据，先添加 UP 主并执行一次任务。
-                  </TableCell>
+                  </TableEmptyState>
                 </TableRow>
               ) : (
                 data.recentContents.map((item) => (

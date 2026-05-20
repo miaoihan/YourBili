@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { GroupManager } from "@/components/group-manager";
 import { SortHeader } from "@/components/sort-header";
+import { TableEmptyState } from "@/components/table-empty-state";
 import { TablePagination } from "@/components/table-pagination";
 import { UpCreateForm } from "@/components/up-create-form";
 import { UpRowActions } from "@/components/up-row-actions";
@@ -541,7 +542,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
       <section>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold tracking-normal">UP 主管理</h1>
+            <h1 className="text-2xl font-semibold tracking-normal">UP 主监控库</h1>
             <p className="mt-1 text-sm text-slate-500">管理和监控关注的 B 站 UP 主</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -753,9 +754,9 @@ export default async function UpsPage({ searchParams }: PageProps) {
           <TableBody>
             {paginatedCreators.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={12} className="h-32 text-center text-slate-500">
-                  暂无 UP 主。添加 UID 后会先抓取公开名片信息。
-                </TableCell>
+                <TableEmptyState colSpan={12}>
+                  暂无 UP 主。点击右上角「+添加 UP 主」即可开始监控。
+                </TableEmptyState>
               </TableRow>
             ) : (
               paginatedCreators.map((creator) => {

@@ -12,7 +12,9 @@
     "test:watch": "vitest",
     "db:generate": "prisma generate",
     "db:push": "node scripts/init-db.mjs",
-    "db:migrate": "prisma migrate dev"
+    "db:init": "prisma generate & node scripts/init-db.mjs",
+    "db:migrate": "prisma migrate dev",
+    "monitor": "tsx scripts/monitor.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",

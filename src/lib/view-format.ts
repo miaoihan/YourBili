@@ -102,5 +102,5 @@ export function statusLabel(status: string): string {
 export function targetModeLabel(mode: string, groupName?: string | null, selectedCount?: number): string {
   if (mode === "GROUP") return `分组：${groupName || "未分组"}`;
   if (mode === "SELECTED") return `指定 UP：${selectedCount ?? 0} 个`;
-  return "全部未暂停 UP";
+  return "全部 UP 主";
 }

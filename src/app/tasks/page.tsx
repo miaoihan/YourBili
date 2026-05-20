@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { TableEmptyState } from "@/components/table-empty-state";
 import { TablePagination } from "@/components/table-pagination";
 import {
   TaskRunDetailsDialog,
@@ -174,9 +175,9 @@ export default async function TasksPage({ searchParams }: PageProps) {
           <TableBody>
             {tasks.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-32 text-center text-slate-500">
+                <TableEmptyState colSpan={7}>
                   暂无监控任务。创建任务后可以手动执行或等待本地调度器轮询。
-                </TableCell>
+                </TableEmptyState>
               </TableRow>
             ) : (
               tasks.map((task) => (
@@ -237,9 +238,9 @@ export default async function TasksPage({ searchParams }: PageProps) {
           <TableBody>
             {runLogs.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-32 text-center text-slate-500">
+                <TableEmptyState colSpan={8}>
                   暂无执行记录。手动执行任务或等待调度器轮询后会写入记录。
-                </TableCell>
+                </TableEmptyState>
               </TableRow>
             ) : (
               runLogs.map((run) => {

@@ -3,6 +3,7 @@ import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { ContentsFilters, type ContentsRangeKey } from "@/components/contents-filters";
 import { SortHeader } from "@/components/sort-header";
+import { TableEmptyState } from "@/components/table-empty-state";
 import { TablePagination } from "@/components/table-pagination";
 import {
   Table,
@@ -459,9 +460,9 @@ export default async function ContentsPage({ searchParams }: PageProps) {
           <TableBody>
             {paginatedContents.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-32 text-center text-slate-500">
+                <TableEmptyState colSpan={8}>
                   暂无内容数据。执行一次监控任务后会自动入库。
-                </TableCell>
+                </TableEmptyState>
               </TableRow>
             ) : (
               paginatedContents.map((item) => {

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { DEFAULT_GROUP_NAME } from "@/lib/constants";
 import { jsonError, jsonOk } from "@/lib/http";
 import { prisma } from "@/lib/db";
-import { createOrUpdateCreatorFromInput } from "@/lib/monitor/service";
+import { createOrUpdateCreatorFromInput, syncCreatorById } from "@/lib/monitor/service";
 
 const createUpSchema = z.object({
   upInput: z.string().min(1),
@@ -43,7 +43,21 @@ export async function POST(request: Request) {
       upInput: body.upInput,
       groupName: body.groupName || DEFAULT_GROUP_NAME,
     });
-    return jsonOk(creator, { status: 201 });
+
+    try {
+      const syncResult = await syncCreatorById(creator.id);
+      return jsonOk({ creator: syncResult.creator, initialSync: { ok: true, contentCount: syncResult.contentCount } }, { status: 201 });
+    } catch (syncError) {
+      const message = syncError instanceof Error ? syncError.message : String(syncError);
+      const updatedCreator = await prisma.upCreator.findUnique({ where: { id: creator.id } });
+      return jsonOk(
+        {
+          creator: updatedCreator ?? creator,
+          initialSync: { ok: false, error: message },
+        },
+        { status: 201 },
+      );
+    }
   } catch (error) {
     return jsonError(error);
   }
