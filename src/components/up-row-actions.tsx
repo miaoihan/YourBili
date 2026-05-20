@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { BarChart3, MoreHorizontal, Pause, Play, RefreshCw, Settings, Trash2 } from "lucide-react";
@@ -81,8 +82,10 @@ export function UpRowActions({
   return (
     <div className="flex items-center justify-center gap-px">
       {error ? <span className="max-w-40 truncate text-xs text-rose-600">{error}</span> : null}
-      <Button variant="ghost" size="icon" className="size-6 text-slate-700" title="趋势">
-        <BarChart3 className="size-3.5" />
+      <Button asChild variant="ghost" size="icon" className="size-6 text-slate-700" title="趋势">
+        <Link href={`/ups/${id}/trends`} aria-label={`${name} 趋势`}>
+          <BarChart3 className="size-3.5" />
+        </Link>
       </Button>
       <Button
         variant="ghost"

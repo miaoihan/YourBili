@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { biliVideoUrl } from "@/lib/bilibili/utils";
+import { biliVideoUrl, formatDurationFromSeconds } from "@/lib/bilibili/utils";
 import { prisma } from "@/lib/db";
 import { listCreatorGroups } from "@/lib/groups";
 import { DEFAULT_PAGE_SIZE, paginateItems, parsePage, parsePageSize } from "@/lib/pagination";
@@ -104,6 +104,11 @@ function defaultContentSortOrder(sort: ContentSortKey | null): SortOrder {
 
 function parseContentsRange(value: string | undefined): ContentsRangeKey {
   return value && value in CONTENT_RANGE_DURATIONS ? (value as ContentsRangeKey) : "30d";
+}
+
+function parseTrendWindow(value: string | undefined): TrendWindow {
+  if (value === "24h" || value === "7d") return value;
+  return "1h";
 }
 
 function latestSnapshotNearBaseline(
@@ -250,7 +255,7 @@ export default async function ContentsPage({ searchParams }: PageProps) {
   const pageSize = parsePageSize(params.pageSize?.trim());
   const sort = parseContentSort(params.sort?.trim());
   const order = parseSortOrder(params.order?.trim(), defaultContentSortOrder(sort));
-  const trendWindow: TrendWindow = "1h";
+  const trendWindow = parseTrendWindow(params.trendWindow?.trim());
   const now = new Date();
   const rangeStart = new Date(now.getTime() - CONTENT_RANGE_DURATIONS[range]);
   const oneHourAgo = new Date(now.getTime() - HOUR_MS);
@@ -364,6 +369,7 @@ export default async function ContentsPage({ searchParams }: PageProps) {
     if (pageSize !== DEFAULT_PAGE_SIZE) next.set("pageSize", String(pageSize));
     if (group !== "ALL") next.set("group", group);
     if (creatorId !== "ALL") next.set("creatorId", creatorId);
+    if (trendWindow !== "1h") next.set("trendWindow", trendWindow);
     next.set("sort", key);
     next.set("order", sort === key ? (order === "asc" ? "desc" : "asc") : defaultOrder);
     return `/contents?${next.toString()}`;
@@ -467,6 +473,7 @@ export default async function ContentsPage({ searchParams }: PageProps) {
             ) : (
               paginatedContents.map((item) => {
                 const trend = trendsByContentId.get(item.id);
+                const durationText = formatDurationFromSeconds(item.durationSeconds);
 
                 return (
                   <TableRow key={item.id}>
@@ -487,9 +494,9 @@ export default async function ContentsPage({ searchParams }: PageProps) {
                               className="h-full w-full object-cover transition-opacity hover:opacity-85"
                             />
                           ) : null}
-                          {item.durationText ? (
+                          {durationText ? (
                             <span className="absolute bottom-1 right-1 rounded bg-black/65 px-1 text-[10px] leading-4 text-white">
-                              {item.durationText}
+                              {durationText}
                             </span>
                           ) : null}
                         </a>

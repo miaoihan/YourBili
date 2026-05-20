@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBiliNumber, parseDurationToSeconds, parseUpInput } from "@/lib/bilibili/utils";
+import { formatDurationFromSeconds, parseBiliNumber, parseDurationToSeconds, parseUpInput } from "@/lib/bilibili/utils";
 
 describe("bilibili utils", () => {
   it("parses UID from numeric input and space links", () => {
@@ -19,5 +19,11 @@ describe("bilibili utils", () => {
     expect(parseDurationToSeconds("04:31")).toBe(271);
     expect(parseDurationToSeconds("01:02:03")).toBe(3723);
     expect(parseDurationToSeconds("bad")).toBe(0);
+  });
+
+  it("formats video duration from seconds", () => {
+    expect(formatDurationFromSeconds(271)).toBe("4:31");
+    expect(formatDurationFromSeconds(13_681)).toBe("3:48:01");
+    expect(formatDurationFromSeconds(0)).toBeNull();
   });
 });

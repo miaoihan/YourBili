@@ -184,7 +184,7 @@ export function GroupManager({ groups }: { groups: CreatorGroupSummary[] }) {
                     className={
                       isDefault
                         ? "text-slate-300"
-                        : "cursor-grab text-slate-400 opacity-0 transition-opacity group-hover/row:opacity-100 active:cursor-grabbing"
+                        : "cursor-grab text-slate-400 transition-colors hover:text-slate-600 active:cursor-grabbing"
                     }
                     title={isDefault ? "默认分组固定在最前" : "拖拽排序"}
                     onDragStart={(event) => {

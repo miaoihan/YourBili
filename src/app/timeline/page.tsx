@@ -8,7 +8,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TimelineFilters } from "@/components/timeline-filters";
-import { biliVideoUrl } from "@/lib/bilibili/utils";
+import { biliVideoUrl, formatDurationFromSeconds } from "@/lib/bilibili/utils";
 import { prisma } from "@/lib/db";
 import { listCreatorGroups } from "@/lib/groups";
 import { cn } from "@/lib/utils";
@@ -311,7 +311,10 @@ export default async function TimelinePage({ searchParams }: PageProps) {
                     <div>标签</div>
                     <div />
                   </div>
-                  {items.map((item) => (
+                  {items.map((item) => {
+                    const durationText = formatDurationFromSeconds(item.durationSeconds);
+
+                    return (
                     <div
                       key={item.id}
                       className="grid min-h-[104px] grid-cols-[90px_180px_minmax(460px,1fr)_120px_110px_90px_170px_40px] items-center gap-x-8 border-b border-black/[0.045] px-5 py-4 last:border-b-0 hover:bg-slate-50/70"
@@ -353,9 +356,9 @@ export default async function TimelinePage({ searchParams }: PageProps) {
                           {item.coverUrl ? (
                             <Image src={item.coverUrl} alt="" fill sizes="104px" className="object-cover transition-opacity hover:opacity-85" />
                           ) : null}
-                          {item.durationText ? (
+                          {durationText ? (
                             <span className="absolute bottom-1 right-1 rounded bg-black/65 px-1 text-[10px] text-white">
-                              {item.durationText}
+                              {durationText}
                             </span>
                           ) : null}
                         </a>
@@ -404,7 +407,8 @@ export default async function TimelinePage({ searchParams }: PageProps) {
                         </Button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </section>

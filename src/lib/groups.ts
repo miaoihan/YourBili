@@ -28,15 +28,13 @@ function assertManageableGroupName(value: unknown) {
 
 async function ensureKnownGroups() {
   await prisma.$transaction(async (tx) => {
-    const [groupNames, existingGroups] = await Promise.all([
-      tx.upCreator.findMany({
-        distinct: ["groupName"],
-        select: { groupName: true },
-      }),
-      tx.creatorGroup.findMany({
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { name: "asc" }],
-      }),
-    ]);
+    const groupNames = await tx.upCreator.findMany({
+      distinct: ["groupName"],
+      select: { groupName: true },
+    });
+    const existingGroups = await tx.creatorGroup.findMany({
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { name: "asc" }],
+    });
     const names = new Set([...groupNames.map((item) => normalizeGroupName(item.groupName)), DEFAULT_GROUP_NAME]);
     const existingNames = new Set(existingGroups.map((group) => group.name));
     let maxSortOrder = existingGroups.reduce((max, group) => Math.max(max, group.sortOrder), 0);
@@ -54,14 +52,12 @@ async function ensureKnownGroups() {
     const hasUninitializedOrder = groups.some((group) => group.sortOrder <= 0);
     const hasDuplicateOrder = new Set(groups.map((group) => group.sortOrder)).size !== groups.length;
     if (hasUninitializedOrder || hasDuplicateOrder) {
-      await Promise.all(
-        groups.map((group, index) =>
-          tx.creatorGroup.update({
-            where: { name: group.name },
-            data: { sortOrder: (index + 1) * 1024 },
-          }),
-        ),
-      );
+      for (const [index, group] of groups.entries()) {
+        await tx.creatorGroup.update({
+          where: { name: group.name },
+          data: { sortOrder: (index + 1) * 1024 },
+        });
+      }
     }
   });
 }
@@ -208,14 +204,12 @@ export async function reorderCreatorGroups(input: { names: unknown[] }) {
       throw new Error("分组排序数据已过期，请刷新后重试");
     }
 
-    await Promise.all(
-      names.map((name, index) =>
-        tx.creatorGroup.update({
-          where: { name },
-          data: { sortOrder: (index + 1) * 1024 },
-        }),
-      ),
-    );
+    for (const [index, name] of names.entries()) {
+      await tx.creatorGroup.update({
+        where: { name },
+        data: { sortOrder: (index + 1) * 1024 },
+      });
+    }
 
     return { reordered: true };
   });

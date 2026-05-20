@@ -38,7 +38,6 @@ function cleanLegacyParams(params: URLSearchParams) {
   params.delete("page");
   params.delete("from");
   params.delete("to");
-  params.delete("trendWindow");
 }
 
 function hrefWith(searchParams: URLSearchParams, changes: Record<string, string | null>) {

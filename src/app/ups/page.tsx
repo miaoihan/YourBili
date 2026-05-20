@@ -52,6 +52,7 @@ const columnWidths = {
   likeTrend: "var(--ups-like-trend-col-width, 112px)",
   videos: "var(--ups-videos-col-width, 110px)",
   posts: "var(--ups-posts-col-width, 110px)",
+  created: "var(--ups-created-col-width, 118px)",
   updated: "var(--ups-updated-col-width, 118px)",
   status: "var(--ups-status-col-width, 118px)",
   actions: "var(--ups-actions-col-width, 112px)",
@@ -108,6 +109,7 @@ type UpSortKey =
   | "posts1h"
   | "posts24h"
   | "posts7d"
+  | "createdAt"
   | "lastFetchedAt"
   | "status";
 
@@ -133,6 +135,7 @@ const UP_SORT_KEYS = new Set<UpSortKey>([
   "posts1h",
   "posts24h",
   "posts7d",
+  "createdAt",
   "lastFetchedAt",
   "status",
 ]);
@@ -491,6 +494,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
         if (sort === "posts1h") result = compareNumber(trendA?.posts1h ?? 0, trendB?.posts1h ?? 0, order);
         if (sort === "posts24h") result = compareNumber(trendA?.posts24h ?? 0, trendB?.posts24h ?? 0, order);
         if (sort === "posts7d") result = compareNumber(trendA?.posts7d ?? 0, trendB?.posts7d ?? 0, order);
+        if (sort === "createdAt") result = compareNullableDate(a.createdAt, b.createdAt, order);
         if (sort === "lastFetchedAt") result = compareNullableDate(a.lastFetchedAt, b.lastFetchedAt, order);
         if (sort === "status") result = compareString(statusLabel(a.status), statusLabel(b.status), order);
 
@@ -617,7 +621,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
           </div>
         </form>
 
-        <Table className="min-w-[1520px] [&_td:last-child]:px-2 [&_th:last-child]:px-2">
+        <Table className="min-w-[1640px] [&_td:last-child]:px-2 [&_th:last-child]:px-2">
           <colgroup>
             <col style={{ width: columnWidths.name }} />
             <col style={{ width: columnWidths.followers }} />
@@ -628,6 +632,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
             <col style={{ width: columnWidths.likeTrend }} />
             <col style={{ width: columnWidths.videos }} />
             <col style={{ width: columnWidths.posts }} />
+            <col style={{ width: columnWidths.created }} />
             <col style={{ width: columnWidths.updated }} />
             <col style={{ width: columnWidths.status }} />
             <col style={{ width: columnWidths.actions }} />
@@ -732,6 +737,12 @@ export default async function UpsPage({ searchParams }: PageProps) {
                 <ColumnResizeHandle cssVar="--ups-posts-col-width" defaultWidth={110} minWidth={90} maxWidth={190} />
               </TableHead>
               <TableHead className="relative">
+                <SortHeader href={sortHref("createdAt")} active={sort === "createdAt"} order={order}>
+                  入库时间
+                </SortHeader>
+                <ColumnResizeHandle cssVar="--ups-created-col-width" defaultWidth={118} minWidth={100} maxWidth={220} />
+              </TableHead>
+              <TableHead className="relative">
                 <SortHeader href={sortHref("lastFetchedAt")} active={sort === "lastFetchedAt"} order={order}>
                   最近更新
                 </SortHeader>
@@ -754,7 +765,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
           <TableBody>
             {paginatedCreators.length === 0 ? (
               <TableRow>
-                <TableEmptyState colSpan={12}>
+                <TableEmptyState colSpan={13}>
                   暂无 UP 主。点击右上角「+添加 UP 主」即可开始监控。
                 </TableEmptyState>
               </TableRow>
@@ -849,6 +860,7 @@ export default async function UpsPage({ searchParams }: PageProps) {
                         <CountLine label="7d" value={trend?.posts7d ?? 0} />
                       </div>
                     </TableCell>
+                    <TableCell>{formatDateTime(creator.createdAt)}</TableCell>
                     <TableCell>{formatDateTime(creator.lastFetchedAt)}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={statusClass(creator.status)}>

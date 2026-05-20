@@ -62,6 +62,20 @@ export function parseDurationToSeconds(value?: string | null): number {
   return 0;
 }
 
+export function formatDurationFromSeconds(value: number | null | undefined): string | null {
+  if (!value || value <= 0) return null;
+  const hours = Math.floor(value / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+  const seconds = value % 60;
+  const paddedSeconds = String(seconds).padStart(2, "0");
+
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, "0")}:${paddedSeconds}`;
+  }
+
+  return `${minutes}:${paddedSeconds}`;
+}
+
 export function fromUnixSeconds(value: unknown): Date | null {
   const seconds = typeof value === "number" ? value : Number.parseInt(String(value ?? ""), 10);
   if (!Number.isFinite(seconds) || seconds <= 0) return null;
