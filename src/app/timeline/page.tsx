@@ -2,7 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   Download,
+  Grid2X2,
+  List,
+  MessageSquare,
   MoreHorizontal,
+  Play,
   RefreshCw,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +23,8 @@ type PageProps = {
 };
 
 type RangeKey = "today" | "7d" | "30d" | "90d";
-type SortKey = "published_desc" | "published_asc" | "view_desc" | "interaction_desc";
+type SortKey = "published_desc" | "published_asc" | "view_desc" | "interaction_desc" | "danmaku_desc" | "favorite_desc";
+type ViewKey = "timeline" | "bili";
 
 const TIME_ZONE = "Asia/Shanghai";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -31,16 +36,22 @@ function safeRange(value: string | undefined): RangeKey {
   return "30d";
 }
 
-function safeSort(value: string | undefined): SortKey {
+function safeView(value: string | undefined): ViewKey {
+  return value === "bili" ? "bili" : "timeline";
+}
+
+function safeSort(value: string | undefined, view: ViewKey): SortKey {
   if (
     value === "published_desc" ||
     value === "published_asc" ||
     value === "view_desc" ||
-    value === "interaction_desc"
+    value === "interaction_desc" ||
+    value === "danmaku_desc" ||
+    value === "favorite_desc"
   ) {
     return value;
   }
-  return "published_desc";
+  return view === "bili" ? "interaction_desc" : "published_desc";
 }
 
 function getDateParts(date: Date) {
@@ -104,6 +115,18 @@ function formatRelative(value: Date | null, now: Date, todayKey: string) {
   return key.slice(5);
 }
 
+function formatBiliDate(value: Date | null, now: Date) {
+  if (!value) return "-";
+  const options: Intl.DateTimeFormatOptions =
+    value.getFullYear() === now.getFullYear()
+      ? { month: "2-digit", day: "2-digit" }
+      : { year: "numeric", month: "2-digit", day: "2-digit" };
+  return new Intl.DateTimeFormat("zh-CN", {
+    timeZone: TIME_ZONE,
+    ...options,
+  }).format(value);
+}
+
 function formatPercent(value: number | null) {
   if (value === null || Number.isNaN(value)) return "-";
   return `${value >= 0 ? "+" : ""}${value.toFixed(1)}%`;
@@ -145,6 +168,14 @@ function buildHref(params: URLSearchParams, changes: Record<string, string | nul
   return query ? `/timeline?${query}` : "/timeline";
 }
 
+const biliSortOptions: { value: SortKey; label: string }[] = [
+  { value: "interaction_desc", label: "综合排序" },
+  { value: "view_desc", label: "最多播放" },
+  { value: "published_desc", label: "最新发布" },
+  { value: "danmaku_desc", label: "最多弹幕" },
+  { value: "favorite_desc", label: "最多收藏" },
+];
+
 function exportHref(input: { from: string; to: string; group: string; creatorId: string }) {
   const next = new URLSearchParams({ from: input.from, to: input.to });
   if (input.group !== "ALL") next.set("group", input.group);
@@ -163,7 +194,8 @@ export default async function TimelinePage({ searchParams }: PageProps) {
   const now = new Date();
   const todayKey = dateKey(now);
   const range = safeRange(params.range);
-  const sort = safeSort(params.sort);
+  const view = safeView(params.view);
+  const sort = safeSort(params.sort, view);
   const group = params.group?.trim() || "ALL";
   const creatorId = params.creatorId?.trim() || "ALL";
 
@@ -234,6 +266,8 @@ export default async function TimelinePage({ searchParams }: PageProps) {
       return (a.publishedAt?.getTime() || 0) - (b.publishedAt?.getTime() || 0);
     }
     if (sort === "view_desc") return b.viewCount - a.viewCount;
+    if (sort === "danmaku_desc") return b.danmakuCount - a.danmakuCount;
+    if (sort === "favorite_desc") return b.favoriteCount - a.favoriteCount;
     if (sort === "interaction_desc") {
       const aInteractions = a.replyCount + a.favoriteCount + a.coinCount + a.shareCount + a.likeCount;
       const bInteractions = b.replyCount + b.favoriteCount + b.coinCount + b.shareCount + b.likeCount;
@@ -275,13 +309,41 @@ export default async function TimelinePage({ searchParams }: PageProps) {
       </section>
 
       <section>
-        <TimelineFilters
-          range={range}
-          group={group}
-          creatorId={creatorId}
-          groups={groups}
-          creators={creators}
-        />
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <TimelineFilters
+            range={range}
+            group={group}
+            creatorId={creatorId}
+            groups={groups}
+            creators={creators}
+          />
+          <div className="flex h-8 w-fit items-center rounded-lg border border-black/[0.055] bg-white p-0.5">
+            <Link
+              href={buildHref(urlParams, { view: null, sort: null })}
+              className={cn(
+                "flex h-7 items-center gap-1.5 rounded-md px-3 text-sm text-slate-600 transition",
+                view === "timeline"
+                  ? "bg-[var(--app-primary-soft)] text-[var(--app-primary)] ring-1 ring-[var(--app-primary-ring)]"
+                  : "hover:bg-slate-50 hover:text-slate-950",
+              )}
+            >
+              <List className="size-3.5" />
+              时间线视图
+            </Link>
+            <Link
+              href={buildHref(urlParams, { view: "bili", sort: "interaction_desc" })}
+              className={cn(
+                "flex h-7 items-center gap-1.5 rounded-md px-3 text-sm text-slate-600 transition",
+                view === "bili"
+                  ? "bg-[var(--app-primary-soft)] text-[var(--app-primary)] ring-1 ring-[var(--app-primary-ring)]"
+                  : "hover:bg-slate-50 hover:text-slate-950",
+              )}
+            >
+              <Grid2X2 className="size-3.5" />
+              B站视图
+            </Link>
+          </div>
+        </div>
       </section>
 
       {groupEntries.length === 0 ? (
@@ -289,6 +351,96 @@ export default async function TimelinePage({ searchParams }: PageProps) {
           <div className="text-sm font-medium text-slate-700">当前范围内没有内容</div>
           <p className="mt-1 text-sm text-slate-500">可以切换到近90天，或先执行一次监控任务同步内容。</p>
         </section>
+      ) : view === "bili" ? (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-5 sm:gap-7">
+              {biliSortOptions.map((option) => (
+                <Link
+                  key={option.value}
+                  href={buildHref(urlParams, { view: "bili", sort: option.value })}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 transition",
+                    sort === option.value
+                      ? "bg-sky-50 text-sky-600"
+                      : "hover:bg-slate-50 hover:text-slate-900",
+                  )}
+                >
+                  {option.label}
+                </Link>
+              ))}
+            </div>
+            <div className="text-sm text-slate-400">共 {sortedItems.length} 条内容</div>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-x-5 gap-y-8">
+            {sortedItems.map((item) => {
+              const durationText = formatDurationFromSeconds(item.durationSeconds);
+              const href = biliVideoUrl(item.bvid);
+
+              return (
+                <article key={item.id} className="group min-w-0">
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="relative block aspect-video overflow-hidden rounded-md bg-slate-100"
+                  >
+                    {item.coverUrl ? (
+                      <Image
+                        src={item.coverUrl}
+                        alt=""
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1280px) 33vw, 20vw"
+                        className="object-cover transition duration-200 group-hover:scale-[1.02]"
+                      />
+                    ) : (
+                      <div className="flex size-full items-center justify-center bg-slate-100 text-sm text-slate-400">
+                        无封面
+                      </div>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-linear-to-t from-black/65 via-black/25 to-transparent px-2.5 pb-2 pt-8 text-white">
+                      <div className="flex min-w-0 items-center gap-3 text-xs font-medium">
+                        <span className="flex items-center gap-1">
+                          <Play className="size-3.5 fill-white" />
+                          {formatNumber(item.viewCount)}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <MessageSquare className="size-3.5" />
+                          {formatNumber(item.danmakuCount)}
+                        </span>
+                      </div>
+                      {durationText ? <span className="shrink-0 text-xs font-medium">{durationText}</span> : null}
+                    </div>
+                  </a>
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2 block min-h-11 overflow-hidden text-[15px] font-semibold leading-[1.45] tracking-normal text-slate-950 hover:text-[var(--app-primary)]"
+                    style={{
+                      display: "-webkit-box",
+                      WebkitBoxOrient: "vertical",
+                      WebkitLineClamp: 2,
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {item.title}
+                  </a>
+                  <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-slate-400">
+                    <span className="inline-flex h-4 shrink-0 items-center rounded border border-slate-300 px-0.5 text-[10px] font-bold leading-none text-slate-400">
+                      UP
+                    </span>
+                    <span className="truncate">{item.creator.name}</span>
+                    <span className="shrink-0">·</span>
+                    <time className="shrink-0" dateTime={item.publishedAt?.toISOString()}>
+                      {formatBiliDate(item.publishedAt, now)}
+                    </time>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
       ) : (
         <div className="space-y-7">
           {groupEntries.map(([key, items]) => (
