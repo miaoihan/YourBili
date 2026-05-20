@@ -1,6 +1,4 @@
 import { PrismaClient } from "@prisma/client";
-import { TASK_STATUS, TASK_TARGET_MODE } from "@/lib/constants";
-import { calculateNextRunAt } from "@/lib/monitor/scheduling";
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
@@ -31,6 +29,7 @@ export async function ensureSettings() {
       maxVideosPerUp: 30,
       requestDelayMinMs: 2000,
       requestDelayMaxMs: 5000,
+      biliCookie: null,
       theme: "PINK",
       updatedAt: new Date(),
     };

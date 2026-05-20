@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { BarChart3, MoreHorizontal, Pause, Play, RefreshCw, Settings, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GroupComboboxInput } from "@/components/group-combobox-input";
+import { RiskControlCookieDialog } from "@/components/risk-control-cookie-dialog";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isRiskControlMessage } from "@/lib/risk-control";
 
 export function UpRowActions({
   id,
@@ -37,6 +39,8 @@ export function UpRowActions({
 }) {
   const router = useRouter();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [riskDialogOpen, setRiskDialogOpen] = useState(false);
+  const [riskMessage, setRiskMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -45,7 +49,13 @@ export function UpRowActions({
     const response = await fetch(path, init);
     const payload = (await response.json()) as { ok: boolean; error?: string };
     if (!response.ok || !payload.ok) {
-      setError(payload.error || "操作失败");
+      const message = payload.error || "操作失败";
+      if (isRiskControlMessage(message)) {
+        setRiskMessage(message);
+        setRiskDialogOpen(true);
+      } else {
+        setError(message);
+      }
       return false;
     }
     router.refresh();
@@ -112,6 +122,7 @@ export function UpRowActions({
           </form>
         </DialogContent>
       </Dialog>
+      <RiskControlCookieDialog open={riskDialogOpen} onOpenChange={setRiskDialogOpen} message={riskMessage} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" className="size-6 text-slate-700" disabled={isPending}>

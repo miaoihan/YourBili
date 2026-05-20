@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isRiskControlError } from "@/lib/bilibili/client";
 import { DEFAULT_GROUP_NAME } from "@/lib/constants";
 import { jsonError, jsonOk } from "@/lib/http";
 import { prisma } from "@/lib/db";
@@ -59,6 +60,9 @@ export async function POST(request: Request) {
       );
     }
   } catch (error) {
+    if (isRiskControlError(error)) {
+      return jsonError(new Error("风控校验失败"));
+    }
     return jsonError(error);
   }
 }

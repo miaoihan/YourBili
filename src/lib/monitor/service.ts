@@ -1,6 +1,6 @@
 import type { MonitorTask, Prisma, UpCreator } from "@prisma/client";
 import { CREATOR_STATUS, DEFAULT_GROUP_NAME, RUN_STATUS, TASK_STATUS, TASK_TARGET_MODE } from "@/lib/constants";
-import { fetchCreatorProfile, fetchCreatorVideos } from "@/lib/bilibili/client";
+import { fetchCreatorProfile, fetchCreatorVideos, isRiskControlError } from "@/lib/bilibili/client";
 import { parseUpInput } from "@/lib/bilibili/utils";
 import { ensureSettings, prisma } from "@/lib/db";
 import { ensureCreatorGroup } from "@/lib/groups";
@@ -28,6 +28,7 @@ type CreateTaskInput = {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function readableError(error: unknown): string {
+  if (isRiskControlError(error)) return "风控校验失败";
   if (error instanceof Error) return error.message;
   return String(error);
 }
@@ -137,7 +138,7 @@ export async function syncCreatorById(creatorId: string, options: SyncOptions = 
         lastError: message,
       },
     });
-    throw error;
+    throw new Error(message);
   }
 
   let videos;
@@ -153,7 +154,7 @@ export async function syncCreatorById(creatorId: string, options: SyncOptions = 
         lastError: `内容抓取失败：${message}`,
       },
     });
-    throw error;
+    throw new Error(`内容抓取失败：${message}`);
   }
 
   let contentCount = 0;
