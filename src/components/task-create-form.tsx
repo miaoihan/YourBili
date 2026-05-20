@@ -104,7 +104,7 @@ export function TaskCreateForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL_ACTIVE">全部监控中 UP</SelectItem>
+                <SelectItem value="ALL_ACTIVE">全部未暂停 UP</SelectItem>
                 <SelectItem value="GROUP">指定分组</SelectItem>
                 <SelectItem value="SELECTED">指定 UP 列表</SelectItem>
               </SelectContent>
