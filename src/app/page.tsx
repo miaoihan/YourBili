@@ -243,14 +243,15 @@ export default async function DashboardPage() {
                     <RankBadge rank={index + 1} />
                     <div className="flex min-w-0 items-center gap-2.5">
                       {creator.avatarUrl ? (
-                        <Image src={creator.avatarUrl} alt="" width={34} height={34} className="size-[34px] rounded-full object-cover" />
+                        <Image src={creator.avatarUrl} alt="" width={40} height={40} className="size-10 rounded-full object-cover" />
                       ) : (
-                        <div className="flex size-[34px] items-center justify-center rounded-full bg-slate-100 text-xs font-semibold">
+                        <div className="flex size-10 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold">
                           {creator.name.slice(0, 1)}
                         </div>
                       )}
                       <div className="min-w-0">
                         <div className="truncate text-sm font-semibold text-slate-950">{creator.name}</div>
+                        <div className="mt-0.5 text-xs text-slate-400">{formatNumber(creator.videoCount)} 稿件</div>
                       </div>
                     </div>
                     <div className="text-right text-sm font-semibold tabular-nums text-slate-700">{formatNumber(creator.followerCount)}</div>

@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, BarChart3 } from "lucide-react";
+import { TablePagination } from "@/components/table-pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { prisma } from "@/lib/db";
+import { clampPage, pageOffset, parsePage, parsePageSize } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import {
   formatDateTime,
@@ -24,6 +26,7 @@ import {
 
 type PageProps = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 };
 
 type CreatorTrendSnapshot = {
@@ -280,8 +283,11 @@ function MetricPanel({
   );
 }
 
-export default async function UpTrendsPage({ params }: PageProps) {
+export default async function UpTrendsPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  const search = await searchParams;
+  const requestedSnapshotPage = parsePage(search.snapshotPage?.trim());
+  const snapshotPageSize = parsePageSize(search.snapshotPageSize?.trim());
   const now = new Date();
   const oneHourAgo = new Date(now.getTime() - HOUR_MS);
   const oneDayAgo = new Date(now.getTime() - DAY_MS);
@@ -295,11 +301,17 @@ export default async function UpTrendsPage({ params }: PageProps) {
 
   if (!creator) notFound();
 
-  const [snapshots, contentItems, contentViewSnapshots] = await Promise.all([
+  const snapshotWhere = {
+    creatorId: creator.id,
+    contentId: null,
+  };
+  const snapshotTotal = await prisma.metricSnapshot.count({ where: snapshotWhere });
+  const snapshotPage = clampPage(requestedSnapshotPage, snapshotTotal, snapshotPageSize);
+
+  const [snapshots, contentItems, contentViewSnapshots, pagedSnapshotsWithPrevious] = await Promise.all([
     prisma.metricSnapshot.findMany({
       where: {
-        creatorId: creator.id,
-        contentId: null,
+        ...snapshotWhere,
         capturedAt: { gte: thirtyDaysAgo },
       },
       select: {
@@ -330,6 +342,19 @@ export default async function UpTrendsPage({ params }: PageProps) {
         viewCount: true,
       },
       orderBy: { capturedAt: "asc" },
+    }),
+    prisma.metricSnapshot.findMany({
+      where: snapshotWhere,
+      select: {
+        capturedAt: true,
+        followerCount: true,
+        viewCount: true,
+        likeCount: true,
+        videoCount: true,
+      },
+      orderBy: { capturedAt: "desc" },
+      skip: pageOffset(snapshotPage, snapshotPageSize),
+      take: snapshotPageSize + 1,
     }),
   ]);
   const contentViewSnapshotsByContentId = new Map<string, ContentViewSnapshot[]>();
@@ -388,18 +413,17 @@ export default async function UpTrendsPage({ params }: PageProps) {
     },
   ];
 
-  const snapshotRows = snapshots
+  const snapshotRows = pagedSnapshotsWithPrevious
+    .slice(0, snapshotPageSize)
     .map((snapshot, index) => {
-      const previous = snapshots[index - 1];
+      const previous = pagedSnapshotsWithPrevious[index + 1];
       return {
         snapshot,
         followerDelta: snapshotDelta(snapshot, previous, "followerCount"),
         likeDelta: snapshotDelta(snapshot, previous, "likeCount"),
         videoDelta: snapshotDelta(snapshot, previous, "videoCount"),
       };
-    })
-    .slice(-30)
-    .reverse();
+    });
 
   return (
     <div className="space-y-6">
@@ -464,7 +488,7 @@ export default async function UpTrendsPage({ params }: PageProps) {
         <div className="flex flex-col gap-1 border-b border-black/[0.045] px-6 py-4">
           <h2 className="font-semibold">最近 UP 快照</h2>
           <p className="text-sm text-slate-500">
-            展示最近 30 条 UP 名片快照；播放量趋势按内容库快照汇总，显示在上方卡片。
+            分页展示 UP 名片快照；播放量趋势按内容库快照汇总，显示在上方卡片。
           </p>
         </div>
         <Table className="min-w-[980px]">
@@ -513,6 +537,13 @@ export default async function UpTrendsPage({ params }: PageProps) {
             )}
           </TableBody>
         </Table>
+        <TablePagination
+          total={snapshotTotal}
+          page={snapshotPage}
+          pageSize={snapshotPageSize}
+          pageParam="snapshotPage"
+          pageSizeParam="snapshotPageSize"
+        />
       </section>
     </div>
   );

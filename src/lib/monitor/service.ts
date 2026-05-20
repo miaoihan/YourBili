@@ -538,7 +538,7 @@ export async function getDashboardData(options: { recentContentsPage?: number; r
     prisma.upCreator.count({ where: { status: CREATOR_STATUS.MONITORING } }),
     prisma.upCreator.count({ where: { status: CREATOR_STATUS.ERROR } }),
     prisma.contentItem.count(),
-    prisma.contentItem.count({ where: { createdAt: { gte: today } } }),
+    prisma.contentItem.count({ where: { publishedAt: { gte: today, lte: now } } }),
     prisma.monitorTask.count({ where: { status: TASK_STATUS.ACTIVE } }),
     prisma.monitorTask.findMany({
       where: { lastError: { not: null } },
@@ -604,6 +604,7 @@ export async function getDashboardData(options: { recentContentsPage?: number; r
         name: creator.name,
         avatarUrl: creator.avatarUrl,
         followerCount: creator.followerCount,
+        videoCount: creator.videoCount,
         growth24h,
       };
     })
