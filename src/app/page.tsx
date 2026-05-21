@@ -10,7 +10,6 @@ import {
   LoaderCircle,
   PlaySquare,
   RefreshCcw,
-  TrendingUp,
   UsersRound,
   XCircle,
 } from "lucide-react";
@@ -84,9 +83,8 @@ function RankBadge({ rank }: { rank: number }) {
 
 function GrowthValue({ value }: { value: number | null | undefined }) {
   return (
-    <span className="inline-flex items-center justify-end gap-1 font-semibold tabular-nums text-[var(--app-primary)]">
+    <span className="inline-flex items-center justify-end font-semibold tabular-nums text-[var(--app-primary)]">
       {compactSigned(value)}
-      {value !== null && value !== undefined ? <TrendingUp className="size-3.5 text-emerald-500" /> : null}
     </span>
   );
 }
